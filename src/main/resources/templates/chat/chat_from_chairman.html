@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="ru" xmlns:th="http://www.thymeleaf.org" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout"
+    layout:decorate="~{template/layout.html}">
+
+<head>
+    <title data-i18n="pages.chat">Чат</title>
+    <th:block layout:fragment="page_css">
+        <link rel="stylesheet" th:href="@{/assets/vendor/css/pages/app-chat.css}" />
+    </th:block>
+</head>
+
+<body>
+    <div layout:fragment="content">
+        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
+            <div class="d-flex align-items-center gap-3">
+                <div class="avatar avatar-lg bg-label-primary">
+                    <span class="avatar-initial rounded-circle">
+                        <i class="icon-base ti tabler-messages"></i>
+                    </span>
+                </div>
+                <div>
+                    <h4 class="mb-1" data-i18n="pages.chat">Чат</h4>
+                    <p class="mb-0 text-body-secondary" data-i18n="chat.subtitle">Общайтесь с жителями и управляйте
+                        обращениями</p>
+                </div>
+            </div>
+            <div class="d-flex align-items-center gap-2">
+                <button type="button" class="btn btn-label-secondary" id="chat-refresh-btn">
+                    <i class="icon-base ti tabler-refresh me-1"></i>
+                    <span data-i18n="chat.refresh">Обновить</span>
+                </button>
+                <button type="button" class="btn btn-primary" id="chat-new-conversation-btn">
+                    <i class="icon-base ti tabler-message-plus me-1"></i>
+                    <span data-i18n="chat.newConversation">Новый диалог</span>
+                </button>
+            </div>
+        </div>
+
+        <div class="app-chat card overflow-hidden">
+            <div class="row g-0">
+                <!-- Contacts -->
+                <div class="col app-chat-contacts app-sidebar flex-grow-0 flex-shrink-0" id="app-chat-contacts">
+                    <div class="border-end h-100 d-flex flex-column">
+                        <div class="px-4 py-4 border-bottom">
+                            <div class="d-flex align-items-center justify-content-between">
+                                <h5 class="mb-0" data-i18n="chat.dialogues">Диалоги</h5>
+                                <button type="button" class="btn btn-icon btn-text-secondary rounded-pill"
+                                    data-bs-toggle="sidebar" data-target="#app-chat-sidebar-right" data-overlay>
+                                    <i class="icon-base ti tabler-info-circle"></i>
+                                </button>
+                            </div>
+                            <div class="input-group mt-4">
+                                <span class="input-group-text border-end-0">
+                                    <i class="icon-base ti tabler-search"></i>
+                                </span>
+                                <input type="text" class="form-control border-start-0" placeholder="Поиск"
+                                    data-i18n="[placeholder]chat.search" />
+                            </div>
+                        </div>
+
+                        <div class="flex-grow-1 overflow-auto">
+                            <div class="py-3">
+                                <div class="px-4 pb-2 text-uppercase text-body-secondary small"
+                                    data-i18n="chat.recentConversations">Недавние диалоги</div>
+                                <ul class="list-unstyled mb-0" id="chat-recent-conversations">
+                                    <li class="px-4 py-5 text-center text-body-secondary" data-empty-recents>
+                                        <span data-i18n="chat.noConversations">Диалоги отсутствуют</span>
+                                    </li>
+                                </ul>
+                            </div>
+                            <div class="py-3 border-top">
+                                <div class="px-4 pb-2 text-uppercase text-body-secondary small"
+                                    data-i18n="chat.residents">Жители дома</div>
+                                <ul class="list-unstyled mb-0" id="chat-resident-list">
+                                    <li class="px-4 py-5 text-center text-body-secondary" data-empty-residents>
+                                        <span data-i18n="chat.noResidents">Жители не найдены</span>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <!--/ Contacts -->
+
+                <!-- Chat History -->
+                <div class="col app-chat-history">
+                    <div class="chat-history-wrapper h-100 d-flex flex-column">
+                        <div
+                            class="chat-history-header py-3 px-4 border-bottom d-flex align-items-center justify-content-between">
+                            <div class="d-flex align-items-center gap-3">
+                                <div class="avatar avatar-sm" id="chat-recipient-avatar">
+                                    <span class="avatar-initial bg-label-secondary rounded-circle">?</span>
+                                </div>
+                                <div>
+                                    <h6 class="mb-0" id="chat-recipient-name" data-i18n="chat.emptyTitle">Выберите
+                                        диалог</h6>
+                                    <small class="text-body-secondary" id="chat-recipient-status"
+                                        data-i18n="chat.emptySubtitle">История сообщений появится здесь</small>
+                                </div>
+                            </div>
+                            <div class="d-flex align-items-center gap-2">
+                                <button class="btn btn-icon btn-text-secondary rounded-pill">
+                                    <i class="icon-base ti tabler-phone"></i>
+                                </button>
+                                <button class="btn btn-icon btn-text-secondary rounded-pill">
+                                    <i class="icon-base ti tabler-video"></i>
+                                </button>
+                                <button class="btn btn-icon btn-text-secondary rounded-pill" data-bs-toggle="dropdown">
+                                    <i class="icon-base ti tabler-dots-vertical"></i>
+                                </button>
+                                <div class="dropdown-menu dropdown-menu-end">
+                                    <a class="dropdown-item" href="javascript:void(0);"
+                                        data-i18n="chat.viewProfile">Просмотреть профиль</a>
+                                    <a class="dropdown-item" href="javascript:void(0);" data-i18n="chat.mute">Отключить
+                                        уведомления</a>
+                                    <a class="dropdown-item" href="javascript:void(0);" data-i18n="chat.clear">Очистить
+                                        чат</a>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="chat-history-body px-4 py-4 flex-grow-1 overflow-auto" id="chat-history-container">
+                            <ul class="list-unstyled chat-history mb-0" id="chat-messages">
+                                <li class="py-5 text-center text-body-secondary" id="chat-empty-state"
+                                    data-i18n="chat.selectConversation">Выберите диалог или начните новый</li>
+                            </ul>
+                        </div>
+
+                        <div class="chat-history-footer px-4 py-3 border-top">
+                            <form class="form-send-message d-flex align-items-center gap-3" id="chat-send-form">
+                                <label class="btn btn-icon btn-text-secondary rounded-pill mb-0">
+                                    <i class="icon-base ti tabler-microphone"></i>
+                                    <input type="file" hidden disabled>
+                                </label>
+                                <input class="form-control message-input border-0 shadow-none" type="text"
+                                    id="chat-message-input" placeholder="Введите сообщение"
+                                    data-i18n="[placeholder]chat.typeMessage" autocomplete="off" />
+                                <button type="submit" class="btn btn-primary d-flex align-items-center"
+                                    id="chat-send-button" disabled>
+                                    <span class="d-none d-sm-inline-block me-2" data-i18n="chat.send">Отправить</span>
+                                    <i class="icon-base ti tabler-send"></i>
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                <!--/ Chat History -->
+
+                <!-- Sidebar Right -->
+                <div class="col app-chat-sidebar-right app-sidebar overflow-hidden" id="app-chat-sidebar-right">
+                    <div
+                        class="sidebar-header d-flex flex-column align-items-center justify-content-center px-4 pt-5 pb-4">
+                        <div class="avatar avatar-xl" id="chat-sidebar-avatar">
+                            <span class="avatar-initial bg-label-secondary rounded-circle">?</span>
+                        </div>
+                        <h5 class="mt-4 mb-0" id="chat-sidebar-name" data-i18n="chat.emptyTitle">Выберите диалог</h5>
+                        <span class="text-body-secondary" id="chat-sidebar-role"></span>
+                        <i class="icon-base ti tabler-x icon-lg cursor-pointer close-sidebar mt-3"
+                            data-bs-toggle="sidebar" data-target="#app-chat-sidebar-right" data-overlay></i>
+                    </div>
+                    <div class="sidebar-body px-4 pb-4 overflow-auto" id="chat-sidebar-body">
+                        <div class="text-center text-body-secondary" data-i18n="chat.sidebarEmpty">Информация о жильце
+                            появится после выбора диалога</div>
+                    </div>
+                </div>
+                <!--/ Sidebar Right -->
+            </div>
+        </div>
+    </div>
+
+    <div>
+        <th:block layout:fragment="page_js">
+            <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
+            <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@6.1.2/umd/stomp.umd.min.js"></script>
+            <script th:inline="javascript">
+                document.addEventListener('DOMContentLoaded', function () {
+                    const state = {
+                        conversations: [],
+                        conversationMap: new Map(),
+                        residentConversationMap: new Map(),
+                        residents: [],
+                        currentConversationId: null,
+                        currentUserId: null,
+                        stompClient: null,
+                        activeSubscription: null,
+                        pendingSubscriptionId: null
+                    };
+
+                    const elements = {
+                        refreshButton: document.getElementById('chat-refresh-btn'),
+                        newConversationButton: document.getElementById('chat-new-conversation-btn'),
+                        recentList: document.getElementById('chat-recent-conversations'),
+                        residentList: document.getElementById('chat-resident-list'),
+                        messagesList: document.getElementById('chat-messages'),
+                        emptyState: document.getElementById('chat-empty-state'),
+                        messageForm: document.getElementById('chat-send-form'),
+                        messageInput: document.getElementById('chat-message-input'),
+                        sendButton: document.getElementById('chat-send-button'),
+                        recipientName: document.getElementById('chat-recipient-name'),
+                        recipientStatus: document.getElementById('chat-recipient-status'),
+                        recipientAvatar: document.getElementById('chat-recipient-avatar'),
+                        sidebarAvatar: document.getElementById('chat-sidebar-avatar'),
+                        sidebarName: document.getElementById('chat-sidebar-name'),
+                        sidebarRole: document.getElementById('chat-sidebar-role'),
+                        sidebarBody: document.getElementById('chat-sidebar-body'),
+                        historyContainer: document.getElementById('chat-history-container')
+                    };
+
+                    const apiBase = /*[[@{/api/chat}]]*/ '/api/chat';
+                    const api = {
+                        conversations: apiBase + '/list',
+                        conversation: id => apiBase + '/get/' + id,
+                        messages: id => apiBase + '/get/' + id + '/messages',
+                        sendMessage: apiBase + '/messages',
+                        residents: apiBase + '/residents',
+                        directConversation: apiBase + '/conversations/direct'
+                    };
+
+                    function formatTime(value) {
+                        if (!value) {
+                            return '';
+                        }
+                        const date = new Date(value);
+                        const now = new Date();
+                        const sameDay = date.toDateString() === now.toDateString();
+                        const options = sameDay ? { hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' };
+                        return date.toLocaleString(undefined, options);
+                    }
+
+                    const contextPath = /*[[@{/}]]*/ '/';
+
+                    function buildAvatar(avatarUrl, initials, sizeClass = 'avatar-sm') {
+                        const wrapper = document.createElement('div');
+                        wrapper.className = `avatar ${sizeClass}`;
+                        if (avatarUrl) {
+                            const img = document.createElement('img');
+                            // Prepend context path if avatarUrl is relative and doesn't start with http/https
+                            if (avatarUrl && !avatarUrl.startsWith('http') && !avatarUrl.startsWith(contextPath)) {
+                                // Remove leading slash if both contextPath ends with slash and avatarUrl starts with slash
+                                const cleanContext = contextPath.endsWith('/') ? contextPath.slice(0, -1) : contextPath;
+                                const cleanUrl = avatarUrl.startsWith('/') ? avatarUrl : '/' + avatarUrl;
+                                img.src = cleanContext + cleanUrl;
+                            } else {
+                                img.src = avatarUrl;
+                            }
+                            img.alt = 'avatar';
+                            img.className = 'rounded-circle';
+                            wrapper.appendChild(img);
+                        } else {
+                            const span = document.createElement('span');
+                            span.className = 'avatar-initial bg-label-secondary rounded-circle';
+                            span.textContent = initials || '?';
+                            wrapper.appendChild(span);
+                        }
+                        return wrapper;
+                    }
+
+                    function initialsFromName(name) {
+                        if (!name) {
+                            return '?';
+                        }
+                        const parts = name.trim().split(/\s+/);
+                        const first = parts[0]?.charAt(0) ?? '';
+                        const second = parts.length > 1 ? parts[1].charAt(0) : '';
+                        return (first + second).toUpperCase();
+                    }
+
+                    function resetConversationView() {
+                        elements.recipientName.textContent = elements.recipientName.getAttribute('data-i18n') === 'chat.emptyTitle' ? 'Выберите диалог' : elements.recipientName.textContent;
+                        elements.recipientStatus.textContent = elements.recipientStatus.getAttribute('data-i18n') === 'chat.emptySubtitle' ? 'История сообщений появится здесь' : elements.recipientStatus.textContent;
+                        elements.recipientAvatar.innerHTML = '';
+                        elements.recipientAvatar.appendChild(buildAvatar(null, '?'));
+                        elements.sidebarAvatar.innerHTML = '';
+                        elements.sidebarAvatar.appendChild(buildAvatar(null, '?', 'avatar-xl'));
+                        elements.sidebarName.textContent = 'Выберите диалог';
+                        elements.sidebarRole.textContent = '';
+                        elements.sidebarBody.innerHTML = '<div class="text-center text-body-secondary" data-i18n="chat.sidebarEmpty">Информация о жильце появится после выбора диалога</div>';
+                        elements.messagesList.innerHTML = '';
+                        const empty = document.createElement('li');
+                        empty.className = 'py-5 text-center text-body-secondary';
+                        empty.textContent = 'Выберите диалог или начните новый';
+                        elements.messagesList.appendChild(empty);
+                        elements.sendButton.disabled = true;
+                    }
+
+                    function renderConversations() {
+                        elements.recentList.innerHTML = '';
+                        if (!state.conversations.length) {
+                            const li = document.createElement('li');
+                            li.className = 'px-4 py-5 text-center text-body-secondary';
+                            li.textContent = 'Диалоги отсутствуют';
+                            elements.recentList.appendChild(li);
+                            return;
+                        }
+                        state.conversationMap.clear();
+                        state.residentConversationMap.clear();
+                        state.conversations.forEach(conversation => {
+                            state.conversationMap.set(conversation.id, conversation);
+                            conversation.participants.forEach(participant => {
+                                if (participant.role === 'USER') {
+                                    state.residentConversationMap.set(participant.userId, conversation.id);
+                                }
+                            });
+                            const li = document.createElement('li');
+                            li.className = 'app-chat-item';
+                            li.dataset.conversationId = conversation.id;
+                            li.addEventListener('click', () => openConversation(conversation.id));
+
+                            const anchor = document.createElement('a');
+                            anchor.href = 'javascript:void(0);';
+                            anchor.className = 'd-flex align-items-start px-4 py-3 gap-3';
+
+                            const opponent = conversation.participants.find(p => p.userId !== conversation.currentUserId) || conversation.participants[0];
+                            const avatarWrapper = document.createElement('div');
+                            avatarWrapper.className = 'avatar avatar-sm flex-shrink-0';
+                            if (opponent?.online) {
+                                avatarWrapper.classList.add('avatar-online');
+                            }
+                            avatarWrapper.appendChild(buildAvatar(opponent?.avatarUrl, initialsFromName(opponent?.fullName)));
+
+                            const body = document.createElement('div');
+                            body.className = 'flex-grow-1';
+
+                            const top = document.createElement('div');
+                            top.className = 'd-flex align-items-center justify-content-between mb-1';
+                            const name = document.createElement('h6');
+                            name.className = 'mb-0 text-truncate';
+                            name.textContent = opponent?.fullName || 'Без имени';
+                            const time = document.createElement('small');
+                            time.className = 'text-body-secondary';
+                            time.textContent = formatTime(conversation.lastMessageAt);
+                            top.appendChild(name);
+                            top.appendChild(time);
+
+                            const preview = document.createElement('p');
+                            preview.className = 'text-truncate mb-0 text-body-secondary';
+                            preview.textContent = conversation.lastMessagePreview || '';
+
+                            if (conversation.unreadCount > 0) {
+                                const badge = document.createElement('span');
+                                badge.className = 'badge bg-label-primary ms-2';
+                                badge.textContent = conversation.unreadCount;
+                                top.appendChild(badge);
+                            }
+
+                            body.appendChild(top);
+                            body.appendChild(preview);
+
+                            anchor.appendChild(avatarWrapper);
+                            anchor.appendChild(body);
+                            li.appendChild(anchor);
+
+                            if (conversation.id === state.currentConversationId) {
+                                li.classList.add('active');
+                            }
+
+                            elements.recentList.appendChild(li);
+                        });
+                        renderResidents();
+                    }
+
+                    function renderResidents() {
+                        elements.residentList.innerHTML = '';
+                        if (!state.residents.length) {
+                            const li = document.createElement('li');
+                            li.className = 'px-4 py-5 text-center text-body-secondary';
+                            li.textContent = 'Жители не найдены';
+                            elements.residentList.appendChild(li);
+                            return;
+                        }
+                        state.residents.forEach(resident => {
+                            const li = document.createElement('li');
+                            li.className = 'app-chat-item';
+
+                            const container = document.createElement('div');
+                            container.className = 'd-flex align-items-start px-4 py-3 gap-3';
+
+                            const avatarWrapper = document.createElement('div');
+                            avatarWrapper.className = 'avatar avatar-sm flex-shrink-0';
+                            avatarWrapper.appendChild(buildAvatar(resident.photo, initialsFromName(resident.fullName)));
+
+                            const body = document.createElement('div');
+                            body.className = 'flex-grow-1';
+
+                            const header = document.createElement('div');
+                            header.className = 'd-flex align-items-center justify-content-between mb-1';
+                            const name = document.createElement('h6');
+                            name.className = 'mb-0 text-truncate';
+                            name.textContent = resident.fullName || 'Без имени';
+                            header.appendChild(name);
+
+                            const apartment = document.createElement('small');
+                            apartment.className = 'text-body-secondary';
+                            const aptInfo = [resident.apartmentNumber, resident.phone].filter(Boolean).join(' • ');
+                            apartment.textContent = aptInfo;
+
+                            const button = document.createElement('button');
+                            button.type = 'button';
+                            button.className = 'btn btn-sm btn-primary ms-3 flex-shrink-0';
+                            const existingConversationId = state.residentConversationMap.get(resident.id);
+                            button.textContent = existingConversationId ? 'Открыть диалог' : 'Начать диалог';
+                            button.addEventListener('click', () => startConversationWithResident(resident.id, existingConversationId));
+
+                            header.appendChild(button);
+                            body.appendChild(header);
+                            body.appendChild(apartment);
+
+                            container.appendChild(avatarWrapper);
+                            container.appendChild(body);
+                            li.appendChild(container);
+
+                            elements.residentList.appendChild(li);
+                        });
+                    }
+
+                    function renderMessages(messages) {
+                        elements.messagesList.innerHTML = '';
+                        if (!messages.length) {
+                            const empty = document.createElement('li');
+                            empty.className = 'py-5 text-center text-body-secondary';
+                            empty.textContent = 'Сообщений пока нет';
+                            elements.messagesList.appendChild(empty);
+                            return;
+                        }
+
+                        messages.forEach(message => appendMessage(message, false));
+                        scrollChatToBottom();
+                    }
+
+                    function appendMessage(message, scroll = true) {
+                        const li = document.createElement('li');
+                        const isCurrentUser = message.senderId === state.currentUserId;
+                        li.className = `chat-message ${isCurrentUser ? 'chat-message-right' : ''} mb-4`;
+
+                        const wrapper = document.createElement('div');
+                        wrapper.className = 'd-flex overflow-hidden';
+
+                        if (!isCurrentUser) {
+                            const avatarHolder = document.createElement('div');
+                            avatarHolder.className = 'user-avatar flex-shrink-0 me-3';
+                            avatarHolder.appendChild(buildAvatar(null, initialsFromName(message.senderName)));
+                            wrapper.appendChild(avatarHolder);
+                        }
+
+                        const messageWrapper = document.createElement('div');
+                        messageWrapper.className = 'chat-message-wrapper flex-grow-1';
+                        const textContainer = document.createElement('div');
+                        textContainer.className = 'chat-message-text';
+                        const paragraph = document.createElement('p');
+                        paragraph.className = 'mb-0';
+                        paragraph.textContent = message.content;
+                        textContainer.appendChild(paragraph);
+                        messageWrapper.appendChild(textContainer);
+
+                        const timestamp = document.createElement('div');
+                        timestamp.className = `${isCurrentUser ? 'text-end ' : ''}text-body-secondary mt-1`;
+                        timestamp.innerHTML = `<small>${formatTime(message.createdAt)}</small>`;
+                        messageWrapper.appendChild(timestamp);
+
+                        wrapper.appendChild(messageWrapper);
+
+                        if (isCurrentUser) {
+                            const avatarHolder = document.createElement('div');
+                            avatarHolder.className = 'user-avatar flex-shrink-0 ms-3';
+                            avatarHolder.appendChild(buildAvatar(null, initialsFromName(message.senderName)));
+                            wrapper.appendChild(avatarHolder);
+                        }
+
+                        li.appendChild(wrapper);
+                        elements.messagesList.appendChild(li);
+
+                        if (scroll) {
+                            scrollChatToBottom();
+                        }
+                    }
+
+                    function scrollChatToBottom() {
+                        requestAnimationFrame(() => {
+                            elements.historyContainer.scrollTop = elements.historyContainer.scrollHeight;
+                        });
+                    }
+
+                    async function loadConversations() {
+                        const response = await fetch(api.conversations, { credentials: 'include' });
+                        if (!response.ok) {
+                            throw new Error('Failed to load conversations');
+                        }
+                        state.conversations = await response.json();
+                        renderConversations();
+                    }
+
+                    async function loadResidents() {
+                        const response = await fetch(api.residents, { credentials: 'include' });
+                        if (!response.ok) {
+                            throw new Error('Failed to load residents');
+                        }
+                        state.residents = await response.json();
+                        renderResidents();
+                    }
+
+                    async function openConversation(conversationId, skipFetchMessages) {
+                        if (state.currentConversationId === conversationId && skipFetchMessages) {
+                            return;
+                        }
+
+                        const conversation = state.conversationMap.get(conversationId) || await fetchConversation(conversationId);
+                        state.currentConversationId = conversationId;
+                        state.currentUserId = conversation.currentUserId;
+
+                        updateConversationHeader(conversation);
+                        await loadMessages(conversationId);
+                        highlightActiveConversation(conversationId);
+                        subscribeToConversation(conversationId);
+                        elements.sendButton.disabled = false;
+                    }
+
+                    function highlightActiveConversation(conversationId) {
+                        Array.from(elements.recentList.querySelectorAll('.app-chat-item')).forEach(item => {
+                            item.classList.toggle('active', item.dataset.conversationId === conversationId);
+                        });
+                    }
+
+                    async function fetchConversation(conversationId) {
+                        const response = await fetch(api.conversation(conversationId), { credentials: 'include' });
+                        if (!response.ok) {
+                            throw new Error('Failed to load conversation');
+                        }
+                        const conversation = await response.json();
+                        state.conversationMap.set(conversationId, conversation);
+                        return conversation;
+                    }
+
+                    async function loadMessages(conversationId) {
+                        const response = await fetch(api.messages(conversationId), { credentials: 'include' });
+                        if (!response.ok) {
+                            throw new Error('Failed to load messages');
+                        }
+                        const messages = await response.json();
+                        renderMessages(messages);
+                    }
+
+                    function updateConversationHeader(conversation) {
+                        const opponent = conversation.participants.find(p => p.userId !== conversation.currentUserId) || conversation.participants[0];
+                        elements.recipientName.textContent = opponent?.fullName || 'Собеседник';
+                        elements.recipientStatus.textContent = opponent?.online ? 'в сети' : 'не в сети';
+                        elements.recipientAvatar.innerHTML = '';
+                        elements.recipientAvatar.appendChild(buildAvatar(opponent?.avatarUrl, initialsFromName(opponent?.fullName)));
+                        elements.sidebarAvatar.innerHTML = '';
+                        elements.sidebarAvatar.appendChild(buildAvatar(opponent?.avatarUrl, initialsFromName(opponent?.fullName), 'avatar-xl'));
+                        elements.sidebarName.textContent = opponent?.fullName || 'Собеседник';
+                        elements.sidebarRole.textContent = opponent?.role ? (opponent.role === 'USER' ? 'Житель' : opponent.role) : '';
+                        elements.sidebarBody.innerHTML = '';
+                        const infoList = document.createElement('ul');
+                        infoList.className = 'list-unstyled d-grid gap-2 mb-0';
+                        if (opponent?.email) {
+                            const item = document.createElement('li');
+                            item.className = 'd-flex align-items-center gap-2';
+                            item.innerHTML = '<i class="icon-base ti tabler-mail"></i><span>' + opponent.email + '</span>';
+                            infoList.appendChild(item);
+                        }
+                        if (opponent?.phone) {
+                            const item = document.createElement('li');
+                            item.className = 'd-flex align-items-center gap-2';
+                            item.innerHTML = '<i class="icon-base ti tabler-phone"></i><span>' + opponent.phone + '</span>';
+                            infoList.appendChild(item);
+                        }
+                        if (!infoList.children.length) {
+                            const empty = document.createElement('div');
+                            empty.className = 'text-body-secondary';
+                            empty.textContent = 'Контактная информация отсутствует';
+                            elements.sidebarBody.appendChild(empty);
+                        } else {
+                            elements.sidebarBody.appendChild(infoList);
+                        }
+                    }
+
+                    async function startConversationWithResident(residentId, existingConversationId) {
+                        if (existingConversationId) {
+                            await openConversation(existingConversationId, false);
+                            return;
+                        }
+                        const response = await fetch(api.directConversation, {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({ residentId })
+                        });
+                        if (!response.ok) {
+                            throw new Error('Failed to create conversation');
+                        }
+                        const conversation = await response.json();
+                        state.conversations = [conversation, ...state.conversations.filter(c => c.id !== conversation.id)];
+                        renderConversations();
+                        await openConversation(conversation.id, false);
+                    }
+
+                    async function sendMessage(content) {
+                        if (!state.currentConversationId) {
+                            return;
+                        }
+                        const response = await fetch(api.sendMessage, {
+                            method: 'POST',
+                            credentials: 'include',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                conversationId: state.currentConversationId,
+                                content: content.trim()
+                            })
+                        });
+                        if (!response.ok) {
+                            throw new Error('Failed to send message');
+                        }
+                    }
+
+                    function connectSocket() {
+                        const socket = new SockJS(/*[[@{/ws/chat}]]*/ '/ws/chat');
+                        state.stompClient = Stomp.over(socket);
+                        state.stompClient.debug = () => { };
+                        state.stompClient.connect({}, () => {
+                            if (state.pendingSubscriptionId) {
+                                subscribeToConversation(state.pendingSubscriptionId);
+                                state.pendingSubscriptionId = null;
+                            }
+                        });
+                    }
+
+                    function subscribeToConversation(conversationId) {
+                        if (!state.stompClient || !state.stompClient.connected) {
+                            state.pendingSubscriptionId = conversationId;
+                            console.log('WebSocket not ready, pending subscription:', conversationId);
+                            return;
+                        }
+                        if (state.activeSubscription) {
+                            state.activeSubscription.unsubscribe();
+                        }
+                        const topic = `/topic/chat.${conversationId}`;
+                        console.log('Subscribing to topic:', topic);
+                        state.activeSubscription = state.stompClient.subscribe(topic, payload => {
+                            try {
+                                const message = JSON.parse(payload.body);
+                                handleIncomingMessage(message);
+                            } catch (e) {
+                                console.error('Failed to parse incoming message', e);
+                            }
+                        });
+                        console.log('Successfully subscribed to:', topic);
+                    }
+
+                    function handleIncomingMessage(message) {
+                        console.log('Incoming message:', message);
+                        console.log('Current conversation:', state.currentConversationId);
+                        if (message.conversationId == state.currentConversationId) {
+                            console.log('Appending message');
+                            appendMessage(message);
+                        } else {
+                            console.log('Message ID mismatch:', message.conversationId, '!==', state.currentConversationId);
+                        }
+                        loadConversations().catch(console.error);
+                    }
+
+                    elements.messageForm.addEventListener('submit', async (event) => {
+                        event.preventDefault();
+                        const value = elements.messageInput.value.trim();
+                        if (!value || !state.currentConversationId) {
+                            return;
+                        }
+                        elements.sendButton.disabled = true;
+                        try {
+                            await sendMessage(value);
+                            elements.messageInput.value = '';
+                        } catch (error) {
+                            console.error(error);
+                        } finally {
+                            elements.sendButton.disabled = false;
+                        }
+                    });
+
+                    elements.messageInput.addEventListener('input', () => {
+                        elements.sendButton.disabled = !elements.messageInput.value.trim() || !state.currentConversationId;
+                    });
+
+                    elements.refreshButton.addEventListener('click', () => {
+                        Promise.all([loadConversations(), loadResidents()]).catch(console.error);
+                    });
+
+                    elements.newConversationButton.addEventListener('click', () => {
+                        const firstResident = elements.residentList.querySelector('.app-chat-item button');
+                        if (firstResident) {
+                            firstResident.focus();
+                            firstResident.click();
+                        }
+                    });
+
+                    async function initialize() {
+                        resetConversationView();
+                        await Promise.allSettled([loadConversations(), loadResidents()]);
+                        connectSocket();
+
+                        // Poll for online status updates every 30 seconds
+                        setInterval(() => {
+                            loadConversations().catch(console.error);
+                        }, 30000);
+                    }
+
+                    initialize().catch(console.error);
+                });
+            </script>
+        </th:block>
+    </div>
+</body>
+
+</html>

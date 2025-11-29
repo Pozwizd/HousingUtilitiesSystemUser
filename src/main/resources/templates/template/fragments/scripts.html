@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org">
+<div layout:fragment="scripts">
+
+
+    <script th:src="@{/assets/vendor/libs/jquery/jquery.js}"></script>
+
+    <script th:src="@{/assets/vendor/libs/popper/popper.js}"></script>
+    <script th:src="@{/assets/vendor/js/bootstrap.js}"></script>
+    <script th:src="@{/assets/vendor/libs/node-waves/node-waves.js}"></script>
+
+    <script th:src="@{/assets/vendor/libs/algolia/autocomplete-js.js}"></script>
+
+    <script th:src="@{/assets/vendor/libs/pickr/pickr.js}"></script>
+
+    <script th:src="@{/assets/vendor/libs/perfect-scrollbar/perfect-scrollbar.js}"></script>
+
+    <script th:src="@{/assets/vendor/libs/hammer/hammer.js}"></script>
+
+    <script th:src="@{/assets/vendor/libs/notyf/notyf.js}"></script>
+
+    <script th:src="@{/assets/vendor/libs/i18n/i18n.js}"></script>
+
+    <script th:src="@{/assets/vendor/js/menu.js}"></script>
+
+    <!-- endbuild -->
+
+    <!-- Vendors JS -->
+    <script th:src="@{/assets/vendor/libs/apex-charts/apexcharts.js}"></script>
+    <script th:src="@{/assets/vendor/libs/swiper/swiper.js}"></script>
+    <script th:src="@{/assets/vendor/libs/datatables-bs5/datatables-bootstrap5.js}"></script>
+
+    <!-- Main JS -->
+
+    <script th:src="@{/assets/js/main.js}"></script>
+
+    <script th:src="@{/assets/vendor/libs/select2/select2.js}"></script>
+    <script th:src="@{/custom/axios.min.js}"></script>
+    <script th:src="@{/custom/toast.js}"></script>
+
+    <!-- WebSocket -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/sockjs-client/1.6.1/sockjs.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/stomp.js/2.3.3/stomp.min.js"></script>
+
+    <script th:inline="javascript">
+        document.addEventListener('DOMContentLoaded', function () {
+            // Global WebSocket connection (if needed for notifications)
+            // Using the same endpoint as chat: /ws/chat
+            var socket = new SockJS(/*[[@{/ws/chat}]]*/ '/ws/chat');
+            var stompClient = Stomp.over(socket);
+            // Disable debug logs for global connection to reduce noise
+            stompClient.debug = () => { };
+
+            stompClient.connect({}, function (frame) {
+                console.log('Global WebSocket Connected');
+            }, function (error) {
+                console.log('Global WebSocket Error: ' + error);
+            });
+        });
+    </script>
+
+    <!-- Page JS -->
+    <th:block layout:fragment="page_js"></th:block>
+</div>
+
+</html>
