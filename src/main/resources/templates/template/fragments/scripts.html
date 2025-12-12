@@ -44,7 +44,7 @@
 
     <script th:inline="javascript">
         document.addEventListener('DOMContentLoaded', function () {
-            // Global WebSocket connection (if needed for notifications)
+            // Global WebSocket connection for presence tracking on all pages
             // Using the same endpoint as chat: /ws/chat
             var socket = new SockJS(/*[[@{/ws/chat}]]*/ '/ws/chat');
             var stompClient = Stomp.over(socket);
@@ -53,9 +53,18 @@
 
             stompClient.connect({}, function (frame) {
                 console.log('Global WebSocket Connected');
+                // Expose globally for reuse by chat.html
+                window.globalStompClient = stompClient;
+                window.globalStompConnected = true;
+                // Dispatch event for pages that need to know connection is ready
+                window.dispatchEvent(new CustomEvent('globalStompConnected', { detail: stompClient }));
             }, function (error) {
                 console.log('Global WebSocket Error: ' + error);
+                window.globalStompConnected = false;
             });
+
+            // Store reference immediately for later checks
+            window.globalStompClient = stompClient;
         });
     </script>
 

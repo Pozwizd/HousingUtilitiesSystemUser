@@ -5,18 +5,17 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.spacelab.housingutilitiessystemuser.entity.chat.MessageType;
 
+/**
+ * DTO для отправки сообщения.
+ * Простая структура - только текстовое содержимое.
+ */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChatSendMessageRequest {
-    @NotBlank
-    private String conversationId;
 
     @NotBlank
     private String content;
-
-    private MessageType messageType;
 }

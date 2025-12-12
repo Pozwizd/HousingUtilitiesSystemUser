@@ -1,10 +1,14 @@
 package org.spacelab.housingutilitiessystemuser.controller.websocket;
 
 import lombok.RequiredArgsConstructor;
-import org.spacelab.housingutilitiessystemuser.dto.ChatMessageDto;
-import org.spacelab.housingutilitiessystemuser.dto.SidebarUpdateDto;
-import org.spacelab.housingutilitiessystemuser.entity.chat.MessageType;
+import lombok.extern.slf4j.Slf4j;
+import org.spacelab.housingutilitiessystemuser.entity.User;
+import org.spacelab.housingutilitiessystemuser.exception.OperationException;
+import org.spacelab.housingutilitiessystemuser.models.chat.ChatMessageResponse;
+import org.spacelab.housingutilitiessystemuser.models.chat.ChatSendMessageRequest;
+import org.spacelab.housingutilitiessystemuser.repository.UserRepository;
 import org.spacelab.housingutilitiessystemuser.service.ChatService;
+import org.springframework.http.HttpStatus;
 import org.springframework.messaging.handler.annotation.DestinationVariable;
 import org.springframework.messaging.handler.annotation.MessageMapping;
 import org.springframework.messaging.handler.annotation.Payload;
@@ -12,61 +16,63 @@ import org.springframework.messaging.handler.annotation.SendTo;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Controller;
 
+import java.security.Principal;
+
+/**
+ * WebSocket контроллер для STOMP сообщений чата.
+ * Обрабатывает отправку сообщений через WebSocket и рассылает их подписчикам.
+ */
 @Controller
 @RequiredArgsConstructor
+@Slf4j
 public class ChatWebSocketController {
 
     private final ChatService chatService;
+    private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
 
-    // --- 1. ВЕБСОКЕТ ДЛЯ ОТКРЫТОГО ЧАТА ---
-    // Задача: Просто переслать сообщение в комнату
+    /**
+     * Обрабатывает отправку сообщения в диалог через WebSocket.
+     * Клиент отправляет на: /app/chat/{conversationId}/sendMessage
+     * Ответ публикуется в: /topic/chat/{conversationId}
+     *
+     * @param conversationId ID диалога
+     * @param request        тело сообщения
+     * @param principal      информация о текущем пользователе
+     * @return ChatMessageResponse для всех подписчиков топика
+     */
+    @MessageMapping("/chat/{conversationId}/sendMessage")
+    @SendTo("/topic/chat/{conversationId}")
+    public ChatMessageResponse sendMessage(
+            @DestinationVariable String conversationId,
+            @Payload ChatSendMessageRequest request,
+            Principal principal) {
 
-    @MessageMapping("/chat/{chatId}/sendMessage")
-    @SendTo("/topic/chat/{chatId}")
-    public ChatMessageDto sendMessage(
-            @DestinationVariable String chatId,
-            @Payload ChatMessageDto message) {
-        // 1. Save to DB
-        var savedMessage = chatService.sendMessage(chatId, message.getContent(), MessageType.TEXT);
+        log.info("📨 WebSocket message received for conversation {}: {}",
+                conversationId, request.getContent());
 
-        // 2. Prepare response DTO
-        ChatMessageDto responseDto = ChatMessageDto.builder()
-                .id(savedMessage.getId())
-                .conversationId(savedMessage.getConversationId())
-                .senderId(savedMessage.getSenderId())
-                .senderName(savedMessage.getSenderName())
-                .content(savedMessage.getContent())
-                .createdAt(savedMessage.getCreatedAt())
-                .build();
+        // Получить User по Principal (WebSocket не имеет SecurityContext)
+        String login = principal != null ? principal.getName() : null;
+        if (login == null) {
+            log.error("🚫 WebSocket: Principal is null");
+            throw new OperationException("отправке сообщения", "Не удалось определить отправителя",
+                    HttpStatus.UNAUTHORIZED);
+        }
 
-        // 3. Send sidebar update
-        // Note: In a real app, this should be targeted to specific users.
-        // For now, we broadcast to /topic/sidebar as per the controller's initial
-        // design.
-        SidebarUpdateDto sidebarUpdate = SidebarUpdateDto.builder()
-                .conversationId(chatId)
-                .lastMessagePreview(savedMessage.getContent()) // Simple preview
-                .lastMessageAt(savedMessage.getCreatedAt())
-                .unreadCount(0) // This is tricky to calculate for everyone in a broadcast
-                .build();
+        User sender = userRepository.findByEmail(login)
+                .orElseThrow(() -> new OperationException("отправке сообщения",
+                        "Пользователь не найден: " + login, HttpStatus.UNAUTHORIZED));
 
-        messagingTemplate.convertAndSend("/topic/sidebar", sidebarUpdate);
+        log.info("👤 Sender identified: {}", sender.getEmail());
 
-        return responseDto; // Sends to /topic/chat/{chatId}
-    }
+        // Сохранить и отправить сообщение (включает проверку офлайн-статуса получателя)
+        ChatMessageResponse response = chatService.sendMessage(
+                conversationId,
+                request.getContent(),
+                sender);
 
-    // --- 2. ВЕБСОКЕТ ДЛЯ БОКОВОЙ ПАНЕЛИ ---
-    // Задача: Обновить превью (последнее сообщение) в списке чатов
+        log.info("✅ Message processed and broadcasting to /topic/chat/{}", conversationId);
 
-    @MessageMapping("/chat/updateSidebar")
-    @SendTo("/topic/sidebar")
-    public SidebarUpdateDto updateSidebar(
-            @Payload SidebarUpdateDto update) {
-        // Логики тут может быть минимум, это просто ретранслятор
-        // Можно добавить timestamp сервером, чтобы время было точным
-        // update.setTimestamp(LocalDateTime.now().toString());
-
-        return update; // Улетает подписчикам /topic/sidebar
+        return response;
     }
 }

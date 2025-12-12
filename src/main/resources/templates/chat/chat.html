@@ -20,8 +20,8 @@
                 </div>
                 <div>
                     <h4 class="mb-1" data-i18n="pages.chat">Чат</h4>
-                    <p class="mb-0 text-body-secondary" data-i18n="chat.subtitle">Общайтесь с жителями и управляйте
-                        обращениями</p>
+                    <p class="mb-0 text-body-secondary" data-i18n="chat.subtitle">Общайтесь с председателем и жителями
+                        дома</p>
                 </div>
             </div>
             <div class="d-flex align-items-center gap-2">
@@ -68,15 +68,17 @@
                                     </li>
                                 </ul>
                             </div>
+                            <!-- Chairman Section (only for User module) -->
                             <div class="py-3 border-top">
                                 <div class="px-4 pb-2 text-uppercase text-body-secondary small"
-                                    data-i18n="chat.chairman">Председатель</div>
+                                    data-i18n="chat.chairman">Председатель дома</div>
                                 <ul class="list-unstyled mb-0" id="chat-chairman-list">
                                     <li class="px-4 py-5 text-center text-body-secondary" data-empty-chairman>
                                         <span data-i18n="chat.noChairman">Председатель не найден</span>
                                     </li>
                                 </ul>
                             </div>
+                            <!-- Residents Section -->
                             <div class="py-3 border-top">
                                 <div class="px-4 pb-2 text-uppercase text-body-secondary small"
                                     data-i18n="chat.residents">Жители дома</div>
@@ -168,7 +170,8 @@
                             data-bs-toggle="sidebar" data-target="#app-chat-sidebar-right" data-overlay></i>
                     </div>
                     <div class="sidebar-body px-4 pb-4 overflow-auto" id="chat-sidebar-body">
-                        <div class="text-center text-body-secondary" data-i18n="chat.sidebarEmpty">Информация о жильце
+                        <div class="text-center text-body-secondary" data-i18n="chat.sidebarEmpty">Информация о
+                            собеседнике
                             появится после выбора диалога</div>
                     </div>
                 </div>
@@ -176,662 +179,731 @@
             </div>
         </div>
     </div>
-
-    <div>
-        <th:block layout:fragment="page_js">
-            <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1.6.1/dist/sockjs.min.js"></script>
-            <script src="https://cdn.jsdelivr.net/npm/@stomp/stompjs@6.1.2/umd/stomp.umd.min.js"></script>
-            <script th:inline="javascript">
-                document.addEventListener('DOMContentLoaded', function () {
-                    const state = {
-                        conversations: [],
-                        conversationMap: new Map(),
-                        residentConversationMap: new Map(),
-                        residents: [],
-                        chairman: null,
-                        currentConversationId: null,
-                        currentUserId: null,
-                        stompClient: null,
-                        activeSubscription: null,
-                        pendingSubscriptionId: null
-                    };
-
-                    const elements = {
-                        refreshButton: document.getElementById('chat-refresh-btn'),
-                        newConversationButton: document.getElementById('chat-new-conversation-btn'),
-                        recentList: document.getElementById('chat-recent-conversations'),
-                        residentList: document.getElementById('chat-resident-list'),
-                        chairmanList: document.getElementById('chat-chairman-list'),
-                        messagesList: document.getElementById('chat-messages'),
-                        emptyState: document.getElementById('chat-empty-state'),
-                        messageForm: document.getElementById('chat-send-form'),
-                        messageInput: document.getElementById('chat-message-input'),
-                        sendButton: document.getElementById('chat-send-button'),
-                        recipientName: document.getElementById('chat-recipient-name'),
-                        recipientStatus: document.getElementById('chat-recipient-status'),
-                        recipientAvatar: document.getElementById('chat-recipient-avatar'),
-                        sidebarAvatar: document.getElementById('chat-sidebar-avatar'),
-                        sidebarName: document.getElementById('chat-sidebar-name'),
-                        sidebarRole: document.getElementById('chat-sidebar-role'),
-                        sidebarBody: document.getElementById('chat-sidebar-body'),
-                        historyContainer: document.getElementById('chat-history-container')
-                    };
-
-                    const apiBase = /*[[@{/api/chat}]]*/ '/api/chat';
-                    const api = {
-                        conversations: apiBase + '/list',
-                        conversation: id => apiBase + '/get/' + id,
-                        messages: id => apiBase + '/get/' + id + '/messages',
-                        sendMessage: apiBase + '/messages',
-                        residents: apiBase + '/residents',
-                        chairman: apiBase + '/chairman',
-                        directConversation: apiBase + '/conversations/direct'
-                    };
-
-                    function formatTime(value) {
-                        if (!value) {
-                            return '';
-                        }
-                        const date = new Date(value);
-                        const now = new Date();
-                        const sameDay = date.toDateString() === now.toDateString();
-                        const options = sameDay ? { hour: '2-digit', minute: '2-digit' } : { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' };
-                        return date.toLocaleString(undefined, options);
-                    }
-
-                    const contextPath = /*[[@{/}]]*/ '/';
-
-                    function buildAvatar(avatarUrl, initials, sizeClass = 'avatar-sm') {
-                        const wrapper = document.createElement('div');
-                        wrapper.className = `avatar ${sizeClass}`;
-                        if (avatarUrl) {
-                            const img = document.createElement('img');
-                            if (avatarUrl && !avatarUrl.startsWith('http') && !avatarUrl.startsWith(contextPath)) {
-                                const cleanContext = contextPath.endsWith('/') ? contextPath.slice(0, -1) : contextPath;
-                                const cleanUrl = avatarUrl.startsWith('/') ? avatarUrl : '/' + avatarUrl;
-                                img.src = cleanContext + cleanUrl;
-                            } else {
-                                img.src = avatarUrl;
-                            }
-                            img.alt = 'avatar';
-                            img.className = 'rounded-circle';
-                            wrapper.appendChild(img);
-                        } else {
-                            const span = document.createElement('span');
-                            span.className = 'avatar-initial bg-label-secondary rounded-circle';
-                            span.textContent = initials || '?';
-                            wrapper.appendChild(span);
-                        }
-                        return wrapper;
-                    }
-
-                    function initialsFromName(name) {
-                        if (!name) {
-                            return '?';
-                        }
-                        const parts = name.trim().split(/\s+/);
-                        const first = parts[0]?.charAt(0) ?? '';
-                        const second = parts.length > 1 ? parts[1].charAt(0) : '';
-                        return (first + second).toUpperCase();
-                    }
-
-                    function resetConversationView() {
-                        elements.recipientName.textContent = elements.recipientName.getAttribute('data-i18n') === 'chat.emptyTitle' ? 'Выберите диалог' : elements.recipientName.textContent;
-                        elements.recipientStatus.textContent = elements.recipientStatus.getAttribute('data-i18n') === 'chat.emptySubtitle' ? 'История сообщений появится здесь' : elements.recipientStatus.textContent;
-                        elements.recipientAvatar.innerHTML = '';
-                        elements.recipientAvatar.appendChild(buildAvatar(null, '?'));
-                        elements.sidebarAvatar.innerHTML = '';
-                        elements.sidebarAvatar.appendChild(buildAvatar(null, '?', 'avatar-xl'));
-                        elements.sidebarName.textContent = 'Выберите диалог';
-                        elements.sidebarRole.textContent = '';
-                        elements.sidebarBody.innerHTML = '<div class="text-center text-body-secondary" data-i18n="chat.sidebarEmpty">Информация о жильце появится после выбора диалога</div>';
-                        elements.messagesList.innerHTML = '';
-                        const empty = document.createElement('li');
-                        empty.className = 'py-5 text-center text-body-secondary';
-                        empty.textContent = 'Выберите диалог или начните новый';
-                        elements.messagesList.appendChild(empty);
-                        elements.sendButton.disabled = true;
-                    }
-
-                    function renderConversations() {
-                        elements.recentList.innerHTML = '';
-                        if (!state.conversations.length) {
-                            const li = document.createElement('li');
-                            li.className = 'px-4 py-5 text-center text-body-secondary';
-                            li.textContent = 'Диалоги отсутствуют';
-                            elements.recentList.appendChild(li);
-                            return;
-                        }
-                        state.conversationMap.clear();
-                        state.residentConversationMap.clear();
-                        state.conversations.forEach(conversation => {
-                            state.conversationMap.set(conversation.id, conversation);
-                            conversation.participants.forEach(participant => {
-                                if (participant.userId !== conversation.currentUserId) {
-                                    state.residentConversationMap.set(participant.userId, conversation.id);
-                                }
-                            });
-                            const li = document.createElement('li');
-                            li.className = 'app-chat-item';
-                            li.dataset.conversationId = conversation.id;
-                            li.addEventListener('click', () => openConversation(conversation.id));
-
-                            const anchor = document.createElement('a');
-                            anchor.href = 'javascript:void(0);';
-                            anchor.className = 'd-flex align-items-start px-4 py-3 gap-3';
-
-                            const opponent = conversation.participants.find(p => p.userId !== conversation.currentUserId) || conversation.participants[0];
-                            const avatarWrapper = document.createElement('div');
-                            avatarWrapper.className = 'avatar avatar-sm flex-shrink-0';
-                            if (opponent?.online) {
-                                avatarWrapper.classList.add('avatar-online');
-                            }
-                            avatarWrapper.appendChild(buildAvatar(opponent?.avatarUrl, initialsFromName(opponent?.fullName)));
-
-                            const body = document.createElement('div');
-                            body.className = 'flex-grow-1';
-
-                            const top = document.createElement('div');
-                            top.className = 'd-flex align-items-center justify-content-between mb-1';
-                            const name = document.createElement('h6');
-                            name.className = 'mb-0 text-truncate';
-                            name.textContent = opponent?.fullName || 'Без имени';
-                            const time = document.createElement('small');
-                            time.className = 'text-body-secondary';
-                            time.textContent = formatTime(conversation.lastMessageAt);
-                            top.appendChild(name);
-                            top.appendChild(time);
-
-                            const preview = document.createElement('p');
-                            preview.className = 'text-truncate mb-0 text-body-secondary';
-                            preview.textContent = conversation.lastMessagePreview || '';
-
-                            if (conversation.unreadCount > 0) {
-                                const badge = document.createElement('span');
-                                badge.className = 'badge bg-label-primary ms-2';
-                                badge.textContent = conversation.unreadCount;
-                                top.appendChild(badge);
-                            }
-
-                            body.appendChild(top);
-                            body.appendChild(preview);
-
-                            anchor.appendChild(avatarWrapper);
-                            anchor.appendChild(body);
-                            li.appendChild(anchor);
-
-                            if (conversation.id === state.currentConversationId) {
-                                li.classList.add('active');
-                            }
-
-                            elements.recentList.appendChild(li);
-                        });
-                        renderResidents();
-                        renderChairman();
-                    }
-
-                    function renderResidents() {
-                        elements.residentList.innerHTML = '';
-                        if (!state.residents.length) {
-                            const li = document.createElement('li');
-                            li.className = 'px-4 py-5 text-center text-body-secondary';
-                            li.textContent = 'Жители не найдены';
-                            elements.residentList.appendChild(li);
-                            return;
-                        }
-                        state.residents.forEach(resident => {
-                            const li = document.createElement('li');
-                            li.className = 'app-chat-item';
-
-                            const container = document.createElement('div');
-                            container.className = 'd-flex align-items-start px-4 py-3 gap-3';
-
-                            const avatarWrapper = document.createElement('div');
-                            avatarWrapper.className = 'avatar avatar-sm flex-shrink-0';
-                            avatarWrapper.appendChild(buildAvatar(resident.photo, initialsFromName(resident.fullName)));
-
-                            const body = document.createElement('div');
-                            body.className = 'flex-grow-1';
-
-                            const header = document.createElement('div');
-                            header.className = 'd-flex align-items-center justify-content-between mb-1';
-                            const name = document.createElement('h6');
-                            name.className = 'mb-0 text-truncate';
-                            name.textContent = resident.fullName || 'Без имени';
-                            header.appendChild(name);
-
-                            const apartment = document.createElement('small');
-                            apartment.className = 'text-body-secondary';
-                            const aptInfo = [resident.apartmentNumber, resident.phone].filter(Boolean).join(' • ');
-                            apartment.textContent = aptInfo;
-
-                            const button = document.createElement('button');
-                            button.type = 'button';
-                            button.className = 'btn btn-sm btn-primary ms-3 flex-shrink-0';
-                            const existingConversationId = state.residentConversationMap.get(resident.id);
-                            button.textContent = existingConversationId ? 'Открыть диалог' : 'Начать диалог';
-                            button.addEventListener('click', () => startConversationWithResident(resident.id, existingConversationId));
-
-                            header.appendChild(button);
-                            body.appendChild(header);
-                            body.appendChild(apartment);
-
-                            container.appendChild(avatarWrapper);
-                            container.appendChild(body);
-                            li.appendChild(container);
-
-                            elements.residentList.appendChild(li);
-                        });
-                    }
-
-                    function renderChairman() {
-                        elements.chairmanList.innerHTML = '';
-                        if (!state.chairman) {
-                            const li = document.createElement('li');
-                            li.className = 'px-4 py-5 text-center text-body-secondary';
-                            li.textContent = 'Председатель не найден';
-                            elements.chairmanList.appendChild(li);
-                            return;
-                        }
-
-                        const chairman = state.chairman;
-                        const li = document.createElement('li');
-                        li.className = 'app-chat-item';
-
-                        const container = document.createElement('div');
-                        container.className = 'd-flex align-items-start px-4 py-3 gap-3';
-
-                        const avatarWrapper = document.createElement('div');
-                        avatarWrapper.className = 'avatar avatar-sm flex-shrink-0';
-                        avatarWrapper.appendChild(buildAvatar(chairman.photo, initialsFromName(chairman.fullName)));
-
-                        const body = document.createElement('div');
-                        body.className = 'flex-grow-1';
-
-                        const header = document.createElement('div');
-                        header.className = 'd-flex align-items-center justify-content-between mb-1';
-                        const name = document.createElement('h6');
-                        name.className = 'mb-0 text-truncate';
-                        name.textContent = chairman.fullName || 'Председатель';
-                        header.appendChild(name);
-
-                        const info = document.createElement('small');
-                        info.className = 'text-body-secondary';
-                        info.textContent = chairman.phone || chairman.email || '';
-
-                        const button = document.createElement('button');
-                        button.type = 'button';
-                        button.className = 'btn btn-sm btn-primary ms-3 flex-shrink-0';
-                        const existingConversationId = state.residentConversationMap.get(chairman.id);
-                        button.textContent = existingConversationId ? 'Открыть диалог' : 'Начать диалог';
-                        button.addEventListener('click', () => startConversationWithResident(chairman.id, existingConversationId));
-
-                        header.appendChild(button);
-                        body.appendChild(header);
-                        body.appendChild(info);
-
-                        container.appendChild(avatarWrapper);
-                        container.appendChild(body);
-                        li.appendChild(container);
-
-                        elements.chairmanList.appendChild(li);
-                    }
-
-                    function renderMessages(messages) {
-                        elements.messagesList.innerHTML = '';
-                        if (!messages.length) {
-                            const empty = document.createElement('li');
-                            empty.className = 'py-5 text-center text-body-secondary';
-                            empty.textContent = 'Сообщений пока нет';
-                            elements.messagesList.appendChild(empty);
-                            return;
-                        }
-
-                        messages.forEach(message => appendMessage(message, false));
-                        scrollChatToBottom();
-                    }
-
-                    function appendMessage(message, scroll = true) {
-                        console.log('[appendMessage] START, message:', message, 'scroll:', scroll);
-                        const li = document.createElement('li');
-                        const isCurrentUser = message.senderId === state.currentUserId;
-                        li.className = `chat-message ${isCurrentUser ? 'chat-message-right' : ''} mb-4`;
-                        console.log('[appendMessage] Created li, isCurrentUser:', isCurrentUser);
-
-                        const wrapper = document.createElement('div');
-                        wrapper.className = 'd-flex overflow-hidden';
-
-                        if (!isCurrentUser) {
-                            const avatarHolder = document.createElement('div');
-                            avatarHolder.className = 'user-avatar flex-shrink-0 me-3';
-                            avatarHolder.appendChild(buildAvatar(null, initialsFromName(message.senderName)));
-                            wrapper.appendChild(avatarHolder);
-                        }
-
-                        const messageWrapper = document.createElement('div');
-                        messageWrapper.className = 'chat-message-wrapper flex-grow-1';
-                        const textContainer = document.createElement('div');
-                        textContainer.className = 'chat-message-text';
-                        const paragraph = document.createElement('p');
-                        paragraph.className = 'mb-0';
-                        paragraph.textContent = message.content;
-                        textContainer.appendChild(paragraph);
-                        messageWrapper.appendChild(textContainer);
-
-                        const timestamp = document.createElement('div');
-                        timestamp.className = `${isCurrentUser ? 'text-end ' : ''}text-body-secondary mt-1`;
-                        timestamp.innerHTML = `<small>${formatTime(message.createdAt)}</small>`;
-                        messageWrapper.appendChild(timestamp);
-
-                        wrapper.appendChild(messageWrapper);
-
-                        if (isCurrentUser) {
-                            const avatarHolder = document.createElement('div');
-                            avatarHolder.className = 'user-avatar flex-shrink-0 ms-3';
-                            avatarHolder.appendChild(buildAvatar(null, initialsFromName(message.senderName)));
-                            wrapper.appendChild(avatarHolder);
-                        }
-
-                        li.appendChild(wrapper);
-                        console.log('[appendMessage] About to append to messagesList, element:', elements.messagesList);
-                        elements.messagesList.appendChild(li);
-                        console.log('[appendMessage] Successfully appended li to DOM');
-
-                        if (scroll) {
-                            console.log('[appendMessage] Scrolling to bottom');
-                            scrollChatToBottom();
-                        }
-                        console.log('[appendMessage] END');
-                    }
-
-                    function scrollChatToBottom() {
-                        requestAnimationFrame(() => {
-                            elements.historyContainer.scrollTop = elements.historyContainer.scrollHeight;
-                        });
-                    }
-
-                    async function loadConversations() {
-                        const response = await fetch(api.conversations, { credentials: 'include' });
-                        if (!response.ok) {
-                            throw new Error('Failed to load conversations');
-                        }
-                        state.conversations = await response.json();
-                        renderConversations();
-                    }
-
-                    async function loadResidents() {
-                        const response = await fetch(api.residents, { credentials: 'include' });
-                        if (!response.ok) {
-                            throw new Error('Failed to load residents');
-                        }
-                        state.residents = await response.json();
-                        renderResidents();
-                    }
-
-                    async function loadChairman() {
-                        try {
-                            const response = await fetch(api.chairman, { credentials: 'include' });
-                            if (!response.ok) {
-                                if (response.status === 404) {
-                                    state.chairman = null;
-                                } else {
-                                    throw new Error('Failed to load chairman');
-                                }
-                            } else {
-                                state.chairman = await response.json();
-                            }
-                        } catch (e) {
-                            console.error(e);
-                            state.chairman = null;
-                        }
-                        renderChairman();
-                    }
-
-                    async function openConversation(conversationId, skipFetchMessages) {
-                        if (state.currentConversationId === conversationId && skipFetchMessages) {
-                            return;
-                        }
-
-                        const conversation = state.conversationMap.get(conversationId) || await fetchConversation(conversationId);
-                        state.currentConversationId = conversationId;
-                        state.currentUserId = conversation.currentUserId;
-
-                        updateConversationHeader(conversation);
-                        await loadMessages(conversationId);
-                        highlightActiveConversation(conversationId);
-                        subscribeToConversation(conversationId);
-                        elements.sendButton.disabled = false;
-                    }
-
-                    function highlightActiveConversation(conversationId) {
-                        Array.from(elements.recentList.querySelectorAll('.app-chat-item')).forEach(item => {
-                            item.classList.toggle('active', item.dataset.conversationId === conversationId);
-                        });
-                    }
-
-                    async function fetchConversation(conversationId) {
-                        const response = await fetch(api.conversation(conversationId), { credentials: 'include' });
-                        if (!response.ok) {
-                            throw new Error('Failed to load conversation');
-                        }
-                        const conversation = await response.json();
-                        state.conversationMap.set(conversationId, conversation);
-                        return conversation;
-                    }
-
-                    async function loadMessages(conversationId) {
-                        const response = await fetch(api.messages(conversationId), { credentials: 'include' });
-                        if (!response.ok) {
-                            throw new Error('Failed to load messages');
-                        }
-                        const messages = await response.json();
-                        renderMessages(messages);
-                    }
-
-                    function updateConversationHeader(conversation) {
-                        const opponent = conversation.participants.find(p => p.userId !== conversation.currentUserId) || conversation.participants[0];
-                        elements.recipientName.textContent = opponent?.fullName || 'Собеседник';
-                        elements.recipientStatus.textContent = opponent?.online ? 'в сети' : 'не в сети';
-                        elements.recipientAvatar.innerHTML = '';
-                        elements.recipientAvatar.appendChild(buildAvatar(opponent?.avatarUrl, initialsFromName(opponent?.fullName)));
-                        elements.sidebarAvatar.innerHTML = '';
-                        elements.sidebarAvatar.appendChild(buildAvatar(opponent?.avatarUrl, initialsFromName(opponent?.fullName), 'avatar-xl'));
-                        elements.sidebarName.textContent = opponent?.fullName || 'Собеседник';
-                        elements.sidebarRole.textContent = opponent?.role ? (opponent.role === 'USER' ? 'Житель' : (opponent.role === 'CHAIRMAN' ? 'Председатель' : opponent.role)) : '';
-                        elements.sidebarBody.innerHTML = '';
-                        const infoList = document.createElement('ul');
-                        infoList.className = 'list-unstyled d-grid gap-2 mb-0';
-                        if (opponent?.email) {
-                            const item = document.createElement('li');
-                            item.className = 'd-flex align-items-center gap-2';
-                            item.innerHTML = '<i class="icon-base ti tabler-mail"></i><span>' + opponent.email + '</span>';
-                            infoList.appendChild(item);
-                        }
-                        if (opponent?.phone) {
-                            const item = document.createElement('li');
-                            item.className = 'd-flex align-items-center gap-2';
-                            item.innerHTML = '<i class="icon-base ti tabler-phone"></i><span>' + opponent.phone + '</span>';
-                            infoList.appendChild(item);
-                        }
-                        if (!infoList.children.length) {
-                            const empty = document.createElement('div');
-                            empty.className = 'text-body-secondary';
-                            empty.textContent = 'Контактная информация отсутствует';
-                            elements.sidebarBody.appendChild(empty);
-                        } else {
-                            elements.sidebarBody.appendChild(infoList);
-                        }
-                    }
-
-                    async function startConversationWithResident(residentId, existingConversationId) {
-                        if (existingConversationId) {
-                            await openConversation(existingConversationId, false);
-                            return;
-                        }
-                        const response = await fetch(api.directConversation, {
-                            method: 'POST',
-                            credentials: 'include',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ residentId })
-                        });
-                        if (!response.ok) {
-                            throw new Error('Failed to create conversation');
-                        }
-                        const conversation = await response.json();
-                        state.conversations = [conversation, ...state.conversations.filter(c => c.id !== conversation.id)];
-                        renderConversations();
-                        await openConversation(conversation.id, false);
-                    }
-
-                    async function sendMessage(content) {
-                        if (!state.currentConversationId) {
-                            return;
-                        }
-
-                        const messageDto = {
-                            conversationId: state.currentConversationId,
-                            senderId: state.currentUserId,
-                            content: content.trim(),
-                            createdAt: new Date().toISOString()
-                        };
-
-                        if (state.stompClient && state.stompClient.connected) {
-                            state.stompClient.publish({
-                                destination: `/app/chat/${state.currentConversationId}/sendMessage`,
-                                body: JSON.stringify(messageDto)
-                            });
-                        } else {
-                            console.error('WebSocket is not connected');
-                            // Fallback or error handling
-                        }
-                    }
-
-                    function connectSocket() {
-                        const socket = new SockJS(/*[[@{/ws/chat}]]*/ '/ws/chat');
-                        state.stompClient = Stomp.over(socket);
-                        state.stompClient.debug = () => { };
-                        state.stompClient.connect({}, () => {
-                            if (state.pendingSubscriptionId) {
-                                subscribeToConversation(state.pendingSubscriptionId);
-                                state.pendingSubscriptionId = null;
-                            }
-                            subscribeToSidebar();
-                        });
-                    }
-
-                    function subscribeToConversation(conversationId) {
-                        if (!state.stompClient || !state.stompClient.connected) {
-                            state.pendingSubscriptionId = conversationId;
-                            console.log('WebSocket not ready, pending subscription:', conversationId);
-                            return;
-                        }
-                        if (state.activeSubscription) {
-                            state.activeSubscription.unsubscribe();
-                        }
-                        const topic = `/topic/chat/${conversationId}`;
-                        console.log('Subscribing to topic:', topic);
-                        state.activeSubscription = state.stompClient.subscribe(topic, payload => {
-                            try {
-                                const message = JSON.parse(payload.body);
-                                handleIncomingMessage(message);
-                            } catch (e) {
-                                console.error('Failed to parse incoming message', e);
-                            }
-                        });
-                        console.log('Successfully subscribed to:', topic);
-                    }
-
-                    function handleIncomingMessage(message) {
-                        console.log('Incoming message:', message);
-                        console.log('Current conversation:', state.currentConversationId);
-                        if (message.conversationId == state.currentConversationId) {
-                            console.log('Appending message');
-                            appendMessage(message);
-                        } else {
-                            console.log('Message ID mismatch:', message.conversationId, '!==', state.currentConversationId);
-                        }
-                        // Sidebar update is now handled by a separate subscription
-                    }
-
-                    function subscribeToSidebar() {
-                        if (!state.stompClient || !state.stompClient.connected) {
-                            return;
-                        }
-                        state.stompClient.subscribe('/topic/sidebar', payload => {
-                            try {
-                                const update = JSON.parse(payload.body);
-                                handleSidebarUpdate(update);
-                            } catch (e) {
-                                console.error('Failed to parse sidebar update', e);
-                            }
-                        });
-                    }
-
-                    function handleSidebarUpdate(update) {
-                        const conversation = state.conversationMap.get(update.conversationId);
-                        if (conversation) {
-                            conversation.lastMessagePreview = update.lastMessagePreview;
-                            conversation.lastMessageAt = update.lastMessageAt;
-                            conversation.unreadCount = update.unreadCount;
-
-                            // Re-render conversations to reflect changes
-                            // Ideally, we should just update the specific DOM element, but re-rendering is safer for now
-                            renderConversations();
-                        } else {
-                            // New conversation or not loaded yet, reload all
-                            loadConversations().catch(console.error);
-                        }
-                    }
-
-                    elements.messageForm.addEventListener('submit', async (event) => {
-                        event.preventDefault();
-                        const value = elements.messageInput.value.trim();
-                        if (!value || !state.currentConversationId) {
-                            return;
-                        }
-                        elements.sendButton.disabled = true;
-                        try {
-                            await sendMessage(value);
-                            elements.messageInput.value = '';
-                        } catch (error) {
-                            console.error(error);
-                        } finally {
-                            elements.sendButton.disabled = false;
+    <th:block layout:fragment="page_js">
+        <script th:src="@{/assets/js/sockjs.js}"></script>
+        <script th:src="@{/assets/js/stomp.umd.js}"></script>
+
+        <script th:inline="javascript">
+            /* Context path для динамических путей */
+            let contextPath = '[[@{/}]]'.replaceAll("\"", "");
+            console.log('Context path:', contextPath);
+
+            /* Current user ID for isOwn calculation */
+            let currentUserId = /*[[${currentUserId}]]*/ null;
+            console.log('Current user ID:', currentUserId);
+
+            // === Chat State ===
+            let stompClient = null;
+            let currentConversationId = null;
+            let currentParticipantId = null; // Track current chat participant for presence updates
+            let currentSubscription = null; // Track current conversation subscription
+            let isConnected = false;
+
+            // === DOM Elements ===
+            const conversationsList = document.getElementById('chat-recent-conversations');
+            const chairmanList = document.getElementById('chat-chairman-list');
+            const residentsList = document.getElementById('chat-resident-list');
+            const chatMessages = document.getElementById('chat-messages');
+            const chatSendForm = document.getElementById('chat-send-form');
+            const chatMessageInput = document.getElementById('chat-message-input');
+            const chatSendButton = document.getElementById('chat-send-button');
+            const refreshBtn = document.getElementById('chat-refresh-btn');
+
+            // === Initialize on page load ===
+            document.addEventListener('DOMContentLoaded', () => {
+                console.log('[Chat] Initializing...');
+                loadSidebar();
+                initWebSocket();
+                setupEventListeners();
+            });
+
+            // === Load Sidebar via HTTP ===
+            async function loadSidebar() {
+                console.log('[Chat] Loading sidebar via HTTP...');
+                try {
+                    const response = await fetch(contextPath + 'chat/sidebar', {
+                        method: 'GET',
+                        credentials: 'include',  // Include cookies for authentication
+                        headers: {
+                            'Accept': 'application/json'
                         }
                     });
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+                    const data = await response.json();
+                    console.log('[Chat] Sidebar data received:', data);
+                    updateSidebarUI(data);
+                } catch (error) {
+                    console.error('[Chat] Failed to load sidebar:', error);
+                    showEmptyState(conversationsList, 'chat.noConversations');
+                    showEmptyState(chairmanList, 'chat.noChairman');
+                    showEmptyState(residentsList, 'chat.noResidents');
+                }
+            }
 
-                    elements.messageInput.addEventListener('input', () => {
-                        elements.sendButton.disabled = !elements.messageInput.value.trim() || !state.currentConversationId;
+            // === Update Sidebar UI ===
+            function updateSidebarUI(data) {
+                // Update conversations list
+                if (data.chatConversationResponses && data.chatConversationResponses.length > 0) {
+                    conversationsList.innerHTML = '';
+                    data.chatConversationResponses.forEach(conv => {
+                        conversationsList.appendChild(createConversationItem(conv));
+                    });
+                } else {
+                    showEmptyState(conversationsList, 'chat.noConversations');
+                }
+
+                // Update chairman section (only for User module)
+                if (data.chairman) {
+                    chairmanList.innerHTML = '';
+                    chairmanList.appendChild(createChairmanItem(data.chairman));
+                } else {
+                    showEmptyState(chairmanList, 'chat.noChairman');
+                }
+
+                // Update residents/contacts list
+                if (data.chatContactResponses && data.chatContactResponses.length > 0) {
+                    residentsList.innerHTML = '';
+                    data.chatContactResponses.forEach(contact => {
+                        residentsList.appendChild(createContactItem(contact));
+                    });
+                } else {
+                    showEmptyState(residentsList, 'chat.noResidents');
+                }
+            }
+
+            // === Create Conversation List Item ===
+            function createConversationItem(conv) {
+                const li = document.createElement('li');
+                li.className = 'chat-contact-list-item px-4 py-3 cursor-pointer';
+                li.setAttribute('data-conversation-id', conv.id);
+                li.setAttribute('data-participant-id', conv.participantId || ''); // For presence updates
+                li.onclick = () => selectConversation(conv.id, conv.name);
+
+                const avatarClass = conv.online ? 'avatar-online' : 'avatar-offline';
+                const initial = conv.name ? conv.name.charAt(0).toUpperCase() : '?';
+                const timeStr = conv.lastMessageTime ? formatTime(conv.lastMessageTime) : '';
+
+                li.innerHTML = `
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="avatar ${avatarClass}">
+                            ${conv.avatar
+                        ? `<img src="${contextPath}${conv.avatar}" class="rounded-circle" alt="${conv.name}">`
+                        : `<span class="avatar-initial bg-label-primary rounded-circle">${initial}</span>`
+                    }
+                        </div>
+                        <div class="flex-grow-1 overflow-hidden">
+                            <h6 class="mb-0 text-truncate">${conv.name || 'Без имени'}</h6>
+                            <small class="text-body-secondary text-truncate chat-message-preview">${conv.lastMessage || ''}</small>
+                        </div>
+                        <small class="text-body-secondary chat-message-time">${timeStr}</small>
+                    </div>
+                `;
+                return li;
+            }
+
+            // === Create Chairman List Item ===
+            function createChairmanItem(chairman) {
+                const li = document.createElement('li');
+                li.className = 'chat-contact-list-item px-4 py-3 cursor-pointer';
+                li.setAttribute('data-user-id', chairman.id);
+                li.onclick = () => startConversationWith(chairman.id, chairman.name);
+
+                const avatarClass = chairman.online ? 'avatar-online' : 'avatar-offline';
+                const initial = chairman.name ? chairman.name.charAt(0).toUpperCase() : '?';
+
+                li.innerHTML = `
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="avatar ${avatarClass}">
+                            ${chairman.avatar
+                        ? `<img src="${contextPath}${chairman.avatar}" class="rounded-circle" alt="${chairman.name}">`
+                        : `<span class="avatar-initial bg-label-warning rounded-circle">${initial}</span>`
+                    }
+                        </div>
+                        <div class="flex-grow-1 overflow-hidden">
+                            <h6 class="mb-0 text-truncate">${chairman.name || 'Председатель'}</h6>
+                            <small class="text-body-secondary">${chairman.online ? 'В сети' : 'Не в сети'}</small>
+                        </div>
+                        <span class="badge bg-label-warning">Председатель</span>
+                    </div>
+                `;
+                return li;
+            }
+
+            // === Create Contact List Item ===
+            function createContactItem(contact) {
+                const li = document.createElement('li');
+                li.className = 'chat-contact-list-item px-4 py-3 cursor-pointer';
+                li.setAttribute('data-user-id', contact.id);
+                li.onclick = () => startConversationWith(contact.id, contact.name);
+
+                const avatarClass = contact.online ? 'avatar-online' : 'avatar-offline';
+                const initial = contact.name ? contact.name.charAt(0).toUpperCase() : '?';
+
+                li.innerHTML = `
+                    <div class="d-flex align-items-center gap-3">
+                        <div class="avatar ${avatarClass}">
+                            ${contact.avatar
+                        ? `<img src="${contextPath}${contact.avatar}" class="rounded-circle" alt="${contact.name}">`
+                        : `<span class="avatar-initial bg-label-secondary rounded-circle">${initial}</span>`
+                    }
+                        </div>
+                        <div class="flex-grow-1 overflow-hidden">
+                            <h6 class="mb-0 text-truncate">${contact.name || 'Без имени'}</h6>
+                            <small class="text-body-secondary">${contact.online ? 'В сети' : 'Не в сети'}</small>
+                        </div>
+                    </div>
+                `;
+                return li;
+            }
+
+            // === Show Empty State ===
+            function showEmptyState(container, i18nKey) {
+                container.innerHTML = `
+                    <li class="px-4 py-5 text-center text-body-secondary">
+                        <span data-i18n="${i18nKey}">Нет данных</span>
+                    </li>
+                `;
+            }
+
+            // === Initialize WebSocket Connection ===
+            function initWebSocket() {
+                console.log('[WebSocket] Checking for global connection...');
+
+                // Функция для настройки подписок
+                function setupSubscriptions(client) {
+                    console.log('[WebSocket] Setting up chat subscriptions');
+                    isConnected = true;
+                    stompClient = client;
+
+                    // Subscribe to personal sidebar updates (from Redis Pub/Sub)
+                    client.subscribe('/user/queue/sidebar', function (message) {
+                        console.log('[WebSocket] Received sidebar update from /user/queue/sidebar');
+                        handleSidebarEvent(JSON.parse(message.body));
                     });
 
-                    elements.refreshButton.addEventListener('click', () => {
-                        Promise.all([loadConversations(), loadResidents(), loadChairman()]).catch(console.error);
+                    // Subscribe to broadcast presence events
+                    client.subscribe('/topic/presence', function (message) {
+                        console.log('[WebSocket] Received presence event');
+                        handlePresenceEvent(JSON.parse(message.body));
                     });
 
-                    elements.newConversationButton.addEventListener('click', () => {
-                        const firstResident = elements.residentList.querySelector('.app-chat-item button');
-                        if (firstResident) {
-                            firstResident.focus();
-                            firstResident.click();
+                    // Subscribe to general sidebar topic
+                    client.subscribe('/topic/sidebar', function (message) {
+                        console.log('[WebSocket] Received sidebar broadcast');
+                        handleSidebarUpdate(JSON.parse(message.body));
+                    });
+                }
+
+                // Если глобальное соединение уже готово - используем его
+                if (window.globalStompConnected && window.globalStompClient) {
+                    console.log('[WebSocket] Reusing global connection');
+                    setupSubscriptions(window.globalStompClient);
+                } else {
+                    // Ждём когда глобальное соединение будет готово
+                    console.log('[WebSocket] Waiting for global connection...');
+                    window.addEventListener('globalStompConnected', function (e) {
+                        console.log('[WebSocket] Global connection ready, setting up subscriptions');
+                        setupSubscriptions(e.detail);
+                    });
+                }
+            }
+
+            // === Handle Sidebar Event from Redis ===
+            function handleSidebarEvent(event) {
+                console.log('[Chat] Handling sidebar event:', event);
+
+                if (event.eventType === 'MESSAGE_SENT') {
+                    // Check if conversation exists in sidebar
+                    const existingConv = conversationsList.querySelector(`[data-conversation-id="${event.conversationId}"]`);
+
+                    if (existingConv) {
+                        // Conversation exists - move to top and update preview
+                        moveConversationToTop(event.conversationId);
+                        updateConversationPreview(event.conversationId, event.lastMessage, event.timestamp, event.senderName);
+                    } else {
+                        // Conversation doesn't exist - create new item and prepend to list
+                        console.log('[Chat] Creating new conversation item in sidebar');
+
+                        // Remove empty state from conversations list if exists
+                        const emptyRecents = conversationsList.querySelector('[data-empty-recents]');
+                        if (emptyRecents) {
+                            emptyRecents.remove();
                         }
-                    });
 
-                    async function initialize() {
-                        resetConversationView();
-                        await Promise.allSettled([loadConversations(), loadResidents(), loadChairman()]);
-                        connectSocket();
+                        const newConv = createConversationItem({
+                            id: event.conversationId,
+                            participantId: event.senderId,
+                            name: event.senderName,
+                            avatar: event.senderAvatar,
+                            lastMessage: event.lastMessage,
+                            lastMessageTime: event.timestamp,
+                            online: event.online || false
+                        });
+                        conversationsList.prepend(newConv);
 
-                        // Poll for online status updates every 30 seconds
-                        setInterval(() => {
-                            loadConversations().catch(console.error);
-                        }, 30000);
+                        // Remove sender from chairman list (if it's a chairman)
+                        const chairmanToRemove = chairmanList.querySelector(`[data-user-id="${event.senderId}"]`);
+                        if (chairmanToRemove) {
+                            console.log('[Chat] Removing sender from chairman list:', event.senderId);
+                            chairmanToRemove.remove();
+
+                            // Hide entire chairman section (parent div with border-top)
+                            const chairmanSection = chairmanList.closest('.py-3.border-top');
+                            if (chairmanSection) {
+                                chairmanSection.style.display = 'none';
+                            }
+                        }
+
+                        // Remove sender from residents list (if it's a resident)
+                        const contactToRemove = residentsList.querySelector(`[data-user-id="${event.senderId}"]`);
+                        if (contactToRemove) {
+                            console.log('[Chat] Removing sender from contacts list:', event.senderId);
+                            contactToRemove.remove();
+
+                            // Show empty state if no more contacts
+                            if (residentsList.querySelectorAll('.chat-contact-list-item').length === 0) {
+                                showEmptyState(residentsList, 'chat.noResidents');
+                            }
+                        }
                     }
 
-                    initialize().catch(console.error);
+                    // Show notification if not current conversation
+                    if (currentConversationId !== event.conversationId) {
+                        showNotification(event.senderName, event.lastMessage);
+                    }
+                }
+            }
+
+            // === Handle Presence Event ===
+            function handlePresenceEvent(event) {
+                console.log('[Chat] Handling presence event:', event);
+
+                const userId = event.targetUserId;
+                const isOnline = event.online; // JSON field is 'online', not 'isOnline'
+
+                // Update contact status
+                updateContactOnlineStatus(userId, isOnline);
+                // Update chairman status
+                updateChairmanOnlineStatus(userId, isOnline);
+                // Update conversation participant status
+                updateConversationOnlineStatus(userId, isOnline);
+                // Update chat header if this is current participant
+                updateChatHeaderStatus(userId, isOnline);
+            }
+
+            // === Update Chat Header Status (when current participant changes online status) ===
+            function updateChatHeaderStatus(userId, isOnline) {
+                if (currentParticipantId === userId) {
+                    console.log('[Chat] Updating chat header status for current participant:', userId, isOnline);
+
+                    // Update status text
+                    const statusEl = document.getElementById('chat-recipient-status');
+                    if (statusEl) {
+                        statusEl.textContent = isOnline ? 'В сети' : 'Не в сети';
+                    }
+
+                    // Update avatar online/offline indicator
+                    const avatarContainer = document.getElementById('chat-recipient-avatar');
+                    if (avatarContainer) {
+                        avatarContainer.classList.remove('avatar-online', 'avatar-offline');
+                        avatarContainer.classList.add(isOnline ? 'avatar-online' : 'avatar-offline');
+                    }
+                }
+            }
+
+            // === Handle Sidebar Update (broadcast) ===
+            function handleSidebarUpdate(update) {
+                console.log('[Chat] Handling sidebar update:', update);
+                moveConversationToTop(update.conversationId);
+                updateConversationPreview(update.conversationId, update.lastMessagePreview, update.lastMessageAt);
+            }
+
+            // === Move Conversation to Top ===
+            function moveConversationToTop(conversationId) {
+                const item = conversationsList.querySelector(`[data-conversation-id="${conversationId}"]`);
+                if (item) {
+                    conversationsList.prepend(item);
+                    console.log('[Chat] Moved conversation to top:', conversationId);
+                }
+            }
+
+            // === Update Conversation Preview ===
+            function updateConversationPreview(conversationId, message, timestamp, senderName) {
+                const item = conversationsList.querySelector(`[data-conversation-id="${conversationId}"]`);
+                if (item) {
+                    const preview = item.querySelector('.chat-message-preview');
+                    const time = item.querySelector('.chat-message-time');
+                    if (preview && message) {
+                        const truncated = message.length > 50 ? message.substring(0, 50) + '...' : message;
+                        preview.textContent = truncated;
+                    }
+                    if (time && timestamp) {
+                        time.textContent = formatTime(timestamp);
+                    }
+                }
+            }
+
+            // === Update Contact Online Status ===
+            function updateContactOnlineStatus(userId, isOnline) {
+                const contact = residentsList.querySelector(`[data-user-id="${userId}"]`);
+                if (contact) {
+                    const avatar = contact.querySelector('.avatar');
+                    if (avatar) {
+                        avatar.classList.remove('avatar-online', 'avatar-offline');
+                        avatar.classList.add(isOnline ? 'avatar-online' : 'avatar-offline');
+                    }
+                    const statusText = contact.querySelector('small.text-body-secondary');
+                    if (statusText) {
+                        statusText.textContent = isOnline ? 'В сети' : 'Не в сети';
+                    }
+                    console.log('[Chat] Updated contact status:', userId, isOnline);
+                }
+            }
+
+            // === Update Chairman Online Status ===
+            function updateChairmanOnlineStatus(userId, isOnline) {
+                const chairman = chairmanList.querySelector(`[data-user-id="${userId}"]`);
+                if (chairman) {
+                    const avatar = chairman.querySelector('.avatar');
+                    if (avatar) {
+                        avatar.classList.remove('avatar-online', 'avatar-offline');
+                        avatar.classList.add(isOnline ? 'avatar-online' : 'avatar-offline');
+                    }
+                    const statusText = chairman.querySelector('small.text-body-secondary');
+                    if (statusText) {
+                        statusText.textContent = isOnline ? 'В сети' : 'Не в сети';
+                    }
+                    console.log('[Chat] Updated chairman status:', userId, isOnline);
+                }
+            }
+
+            // === Update Conversation Online Status ===
+            function updateConversationOnlineStatus(userId, isOnline) {
+                // Find conversations that may include this user
+                const conversations = conversationsList.querySelectorAll('.chat-contact-list-item');
+                conversations.forEach(conv => {
+                    const avatar = conv.querySelector('.avatar');
+                    if (avatar && conv.getAttribute('data-participant-id') === userId) {
+                        avatar.classList.remove('avatar-online', 'avatar-offline');
+                        avatar.classList.add(isOnline ? 'avatar-online' : 'avatar-offline');
+                    }
                 });
-            </script>
-        </th:block>
-    </div>
+            }
+
+            // === Format Time ===
+            function formatTime(timestamp) {
+                if (!timestamp) return '';
+                const date = new Date(timestamp);
+                const now = new Date();
+                const isToday = date.toDateString() === now.toDateString();
+
+                if (isToday) {
+                    return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+                } else {
+                    return date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
+                }
+            }
+
+            // === Show Browser Notification ===
+            function showNotification(title, message) {
+                if (Notification.permission === 'granted') {
+                    new Notification(title, { body: message });
+                } else if (Notification.permission !== 'denied') {
+                    Notification.requestPermission().then(permission => {
+                        if (permission === 'granted') {
+                            new Notification(title, { body: message });
+                        }
+                    });
+                }
+            }
+
+            // === Select Conversation ===
+            function selectConversation(conversationId, name) {
+                console.log('[Chat] Selected conversation:', conversationId);
+
+                // Unsubscribe from previous conversation if any
+                if (currentSubscription) {
+                    console.log('[Chat] Unsubscribing from previous conversation');
+                    currentSubscription.unsubscribe();
+                    currentSubscription = null;
+                }
+
+                currentConversationId = conversationId;
+
+                // Update header UI
+                document.getElementById('chat-recipient-name').textContent = name || 'Диалог';
+                document.getElementById('chat-recipient-status').textContent = 'Загрузка...';
+                chatSendButton.disabled = false;
+
+                // Mark as active in sidebar
+                conversationsList.querySelectorAll('.chat-contact-list-item').forEach(item => {
+                    item.classList.remove('active');
+                });
+                const selectedItem = conversationsList.querySelector(`[data-conversation-id="${conversationId}"]`);
+                if (selectedItem) {
+                    selectedItem.classList.add('active');
+                }
+
+                // Subscribe to conversation messages (store subscription reference)
+                if (isConnected && stompClient) {
+                    currentSubscription = stompClient.subscribe(`/topic/chat/${conversationId}`, function (message) {
+                        console.log('[WebSocket] Received message in conversation:', conversationId);
+                        const msg = JSON.parse(message.body);
+                        console.log('[WebSocket] Message data:', msg);
+                        appendMessage(msg);
+                        // Update sidebar preview when new message arrives
+                        updateConversationPreview(conversationId, msg.content, msg.timestamp, msg.senderName);
+                        moveConversationToTop(conversationId);
+                    });
+                }
+
+                // Load conversation messages and info
+                loadConversationMessages(conversationId);
+                loadConversationInfo(conversationId);
+            }
+
+            // === Load Conversation Info ===
+            async function loadConversationInfo(conversationId) {
+                try {
+                    const response = await fetch(contextPath + `chat/conversation/${conversationId}`, {
+                        method: 'GET',
+                        credentials: 'include',
+                        headers: { 'Accept': 'application/json' }
+                    });
+                    if (response.ok) {
+                        const info = await response.json();
+                        console.log('[Chat] Conversation info loaded:', info);
+
+                        // Update online status text
+                        document.getElementById('chat-recipient-status').textContent =
+                            info.online ? 'В сети' : 'Не в сети';
+
+                        // Save participant ID for presence updates
+                        currentParticipantId = info.participantId;
+
+                        // Update name
+                        document.getElementById('chat-recipient-name').textContent = info.name || 'Диалог';
+                        document.getElementById('chat-sidebar-name').textContent = info.name || 'Диалог';
+
+                        // Update avatar with image or initial
+                        const avatarContainer = document.getElementById('chat-recipient-avatar');
+                        if (avatarContainer) {
+                            // Set online/offline class
+                            avatarContainer.classList.remove('avatar-online', 'avatar-offline');
+                            avatarContainer.classList.add(info.online ? 'avatar-online' : 'avatar-offline');
+
+                            // Set avatar content
+                            if (info.avatar) {
+                                avatarContainer.innerHTML = `<img src="${contextPath}${info.avatar}" class="rounded-circle" alt="${info.name}">`;
+                            } else {
+                                const initial = (info.name || '?').charAt(0).toUpperCase();
+                                avatarContainer.innerHTML = `<span class="avatar-initial bg-label-secondary rounded-circle">${initial}</span>`;
+                            }
+                        }
+                    }
+                } catch (error) {
+                    console.error('[Chat] Failed to load conversation info:', error);
+                    document.getElementById('chat-recipient-status').textContent = '';
+                }
+            }
+
+            // === Start Conversation With User/Chairman ===
+            async function startConversationWith(userId, name) {
+                console.log('[Chat] Starting conversation with:', userId);
+                try {
+                    const response = await fetch(contextPath + 'chat/conversation', {
+                        method: 'POST',
+                        credentials: 'include',
+                        headers: {
+                            'Content-Type': 'application/json',
+                            'Accept': 'application/json'
+                        },
+                        body: JSON.stringify({ userId: userId })
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const conversation = await response.json();
+                    console.log('[Chat] Conversation created/retrieved:', conversation);
+
+                    // Select the conversation
+                    selectConversation(conversation.id, conversation.name || name);
+
+                    // Refresh sidebar to show new conversation
+                    loadSidebar();
+                } catch (error) {
+                    console.error('[Chat] Failed to start conversation:', error);
+                    alert('Не удалось начать диалог. Попробуйте ещё раз.');
+                }
+            }
+
+            // === Load Conversation Messages ===
+            async function loadConversationMessages(conversationId) {
+                console.log('[Chat] Loading messages for conversation:', conversationId);
+                chatMessages.innerHTML = `
+                    <li class="py-5 text-center text-body-secondary">
+                        Загрузка сообщений...
+                    </li>
+                `;
+
+                try {
+                    const response = await fetch(contextPath + `chat/conversation/${conversationId}/messages?limit=50`, {
+                        method: 'GET',
+                        credentials: 'include',
+                        headers: {
+                            'Accept': 'application/json'
+                        }
+                    });
+
+                    if (!response.ok) {
+                        throw new Error(`HTTP error! status: ${response.status}`);
+                    }
+
+                    const messages = await response.json();
+                    console.log('[Chat] Messages loaded:', messages.length);
+
+                    // Clear loading state
+                    chatMessages.innerHTML = '';
+
+                    if (messages.length === 0) {
+                        chatMessages.innerHTML = `
+                            <li class="py-5 text-center text-body-secondary" data-i18n="chat.noMessages">
+                                Нет сообщений. Начните диалог!
+                            </li>
+                        `;
+                    } else {
+                        messages.forEach(msg => appendMessage(msg));
+                    }
+
+                    // Scroll to bottom
+                    const container = document.getElementById('chat-history-container');
+                    if (container) {
+                        container.scrollTop = container.scrollHeight;
+                    }
+                } catch (error) {
+                    console.error('[Chat] Failed to load messages:', error);
+                    chatMessages.innerHTML = `
+                        <li class="py-5 text-center text-danger">
+                            Ошибка загрузки сообщений
+                        </li>
+                    `;
+                }
+            }
+
+            // === Append Message to Chat ===
+            function appendMessage(msg) {
+                console.log('[Chat] appendMessage called with:', msg);
+
+                // Remove empty state if present
+                const emptyState = chatMessages.querySelector('[data-i18n="chat.noMessages"], [data-i18n="chat.selectConversation"], #chat-empty-state');
+                if (emptyState) {
+                    emptyState.remove();
+                }
+
+                // Check if message already exists (prevent duplicates)
+                if (chatMessages.querySelector(`[data-message-id="${msg.id}"]`)) {
+                    console.log('[Chat] Message already exists, skipping:', msg.id);
+                    return;
+                }
+
+                // Calculate isOwn on client-side using senderId and currentUserId
+                const isOwn = msg.senderId === currentUserId;
+                console.log('[Chat] Message senderId:', msg.senderId, 'currentUserId:', currentUserId, 'isOwn:', isOwn);
+
+                const li = document.createElement('li');
+                li.className = isOwn ? 'chat-message chat-message-right' : 'chat-message';
+                li.setAttribute('data-message-id', msg.id);
+
+                const avatarHtml = msg.senderAvatar
+                    ? `<img src="${contextPath}${msg.senderAvatar}" class="rounded-circle" alt="${msg.senderName}">`
+                    : `<span class="avatar-initial ${isOwn ? 'bg-primary' : 'bg-label-secondary'} rounded-circle">${(msg.senderName || '?').charAt(0).toUpperCase()}</span>`;
+
+                const time = msg.timestamp ? formatTime(msg.timestamp) : '';
+
+                li.innerHTML = `
+                    <div class="d-flex ${isOwn ? 'flex-row-reverse' : ''} gap-2">
+                        <div class="avatar avatar-sm">
+                            ${avatarHtml}
+                        </div>
+                        <div class="chat-message-wrapper">
+                            <div class="chat-message-text ${isOwn ? 'bg-primary text-white' : 'bg-body-secondary'}">
+                                <p class="mb-0">${escapeHtml(msg.content)}</p>
+                            </div>
+                            <div class="text-body-secondary mt-1 ${isOwn ? 'text-end' : ''}">
+                                <small>${time}</small>
+                            </div>
+                        </div>
+                    </div>
+                `;
+
+                chatMessages.appendChild(li);
+
+                // Scroll to bottom
+                const container = document.getElementById('chat-history-container');
+                if (container) {
+                    container.scrollTop = container.scrollHeight;
+                }
+            }
+
+            // === Escape HTML ===
+            function escapeHtml(text) {
+                const div = document.createElement('div');
+                div.textContent = text;
+                return div.innerHTML;
+            }
+
+            // === Setup Event Listeners ===
+            function setupEventListeners() {
+                // Refresh button
+                if (refreshBtn) {
+                    refreshBtn.onclick = loadSidebar;
+                }
+
+                // Message input
+                if (chatMessageInput) {
+                    chatMessageInput.oninput = () => {
+                        chatSendButton.disabled = !chatMessageInput.value.trim() || !currentConversationId;
+                    };
+                }
+
+                // Send form
+                if (chatSendForm) {
+                    chatSendForm.onsubmit = (e) => {
+                        e.preventDefault();
+                        sendMessage();
+                    };
+                }
+            }
+
+            // === Send Message ===
+            function sendMessage() {
+                const content = chatMessageInput.value.trim();
+                if (!content || !currentConversationId || !isConnected) return;
+
+                console.log('[Chat] Sending message to conversation:', currentConversationId);
+
+                const message = { content: content };
+                // Используем старый Stomp API (send вместо publish)
+                stompClient.send(
+                    `/app/chat/${currentConversationId}/sendMessage`,
+                    {},
+                    JSON.stringify(message)
+                );
+
+                chatMessageInput.value = '';
+                chatSendButton.disabled = true;
+
+                // Update sidebar preview immediately (optimistic update)
+                updateConversationPreview(currentConversationId, content, new Date().toISOString(), 'Вы');
+                moveConversationToTop(currentConversationId);
+            }
+
+        </script>
+    </th:block>
 </body>
 
 </html>

@@ -4,24 +4,20 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.spacelab.housingutilitiessystemuser.entity.chat.ConversationType;
 
-import java.time.Instant;
-import java.util.List;
-import java.util.Map;
-
+/**
+ * DTO для диалога в sidebar и для информации о диалоге.
+ */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChatConversationResponse {
-    private String id;
-    private ConversationType type;
-    private String houseId;
-    private String currentUserId;
-    private List<ChatParticipantResponse> participants;
-    private String lastMessagePreview;
-    private Instant lastMessageAt;
-    private int unreadCount;
-    private Map<String, Integer> unreadCounters;
+    String id;
+    String participantId; // Chairman ID для presence tracking
+    String name; // Имя собеседника (Chairman)
+    String avatar;
+    String lastMessage;
+    String lastMessageTime;
+    boolean isOnline;
 }

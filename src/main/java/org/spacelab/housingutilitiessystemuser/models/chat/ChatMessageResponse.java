@@ -4,23 +4,42 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.spacelab.housingutilitiessystemuser.entity.chat.MessageDeliveryStatus;
-import org.spacelab.housingutilitiessystemuser.entity.chat.MessageType;
 
 import java.time.Instant;
-import java.util.Map;
 
+/**
+ * DTO для исходящего сообщения, отправляемого клиенту.
+ */
 @Data
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
 public class ChatMessageResponse {
+
+    /** ID сообщения */
     private String id;
+
+    /** ID диалога */
     private String conversationId;
+
+    /** ID отправителя */
     private String senderId;
+
+    /** Имя отправителя */
     private String senderName;
-    private MessageType messageType;
+
+    /** Аватар отправителя (путь к изображению) */
+    private String senderAvatar;
+
+    /** Тип отправителя: "CHAIRMAN" или "USER" */
+    private String senderType;
+
+    /** Текст сообщения */
     private String content;
-    private Instant createdAt;
-    private Map<String, MessageDeliveryStatus> deliveryStatuses;
+
+    /** Время отправки сообщения */
+    private Instant timestamp;
+
+    /** Флаг "своё сообщение" (true если отправитель - текущий пользователь) */
+    private boolean isOwn;
 }
