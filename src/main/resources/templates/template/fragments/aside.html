@@ -4,10 +4,10 @@
 <aside layout:fragment="aside" id="layout-menu" class="layout-menu-horizontal menu-horizontal menu flex-grow-0">
     <div class="container-xxl d-flex h-100">
         <ul class="menu-inner">
-            <li class="menu-item" th:classappend="${pageActive == 'home' ? 'active' : ''}">
+            <li class="menu-item" th:classappend="${pageActive == 'profile' ? 'active' : ''}">
                 <a th:href="@{/}" class="menu-link">
-                    <i class="menu-icon icon-base ti tabler-smart-home"></i>
-                    <div data-i18n="pages.home">Главная</div>
+                    <i class="menu-icon icon-base ti tabler-user"></i>
+                    <div data-i18n="pages.profile">Профиль</div>
                 </a>
             </li>
             <li class="menu-item" th:classappend="${pageActive == 'bills' ? 'active' : ''}">

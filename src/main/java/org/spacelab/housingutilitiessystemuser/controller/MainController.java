@@ -18,23 +18,28 @@ public class MainController {
 
     private final UserService userService;
 
-    @GetMapping("/")
+    @GetMapping({ "/", "" })
     public String index(Model model) {
+        User user = getCurrentUser();
+
+        if (user != null) {
+            model.addAttribute("user", user);
+        }
+
+        model.addAttribute("pageActive", "profile");
+        model.addAttribute("pageTitle", "Профиль");
+        return "profile";
+    }
+
+    private User getCurrentUser() {
         Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
         if (authentication != null && authentication.getPrincipal() instanceof UserDetails) {
             UserDetails userDetails = (UserDetails) authentication.getPrincipal();
             String username = userDetails.getUsername();
-            User user = userService.findByEmail(username)
-                    .or(() -> userService.findByLogin(username)) // Assuming findByLogin exists or I can add it, but
-                                                                 // findByEmail is used in UserUserDetailsService
+            return userService.findByEmail(username)
+                    .or(() -> userService.findByLogin(username))
                     .orElse(null);
-
-            if (user != null) {
-                model.addAttribute("user", user);
-            }
         }
-        model.addAttribute("pageActive", "home");
-        model.addAttribute("pageTitle", "Главная - Профиль");
-        return "index";
+        return null;
     }
 }

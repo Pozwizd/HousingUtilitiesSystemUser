@@ -2,7 +2,6 @@ package org.spacelab.housingutilitiessystemuser.service;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.bson.types.ObjectId;
 import org.spacelab.housingutilitiessystemuser.entity.Chairman;
 import org.spacelab.housingutilitiessystemuser.entity.User;
 import org.spacelab.housingutilitiessystemuser.entity.chat.ChatMessage;
@@ -25,14 +24,13 @@ import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.List;
+import java.util.*;
 import java.util.stream.Collectors;
 
 /**
  * Сервис чата для User модуля.
- * Использует ту же схему данных что и Chairman модуль.
+ * Использует новую схему: участники хранятся в User/Chairman.conversations,
+ * информация об участниках определяется через ChatMessage.senderId/senderType.
  */
 @Service
 @RequiredArgsConstructor
@@ -63,56 +61,70 @@ public class ChatService {
 
         /**
          * Получить сайдбар чата.
-         * Для User: показывает диалоги с Chairman, самого Chairman и других жителей
-         * дома.
          */
         public ChatSidebarResponse getChatSidebar() {
                 User user = getCurrentUser();
                 log.debug("Building chat sidebar for user: {}", user.getId());
 
-                // 1. Получить все диалоги пользователя
-                List<Conversation> conversations = conversationRepository.findByUser(user.getId());
+                // 1. Получить все диалоги пользователя из его сущности
+                Set<Conversation> conversations = user.getConversations();
+                if (conversations == null) {
+                        conversations = new HashSet<>();
+                }
                 log.debug("Found {} conversations for user", conversations.size());
 
-                // 2. Преобразовать диалоги в DTO
+                // 2. Преобразовать диалоги в DTO (участники определяются через сообщения)
                 List<ChatConversationResponse> conversationResponses = conversations.stream()
                                 .map(conv -> toConversationResponse(conv, user.getId()))
+                                .sorted((c1, c2) -> {
+                                        // Сортировка по времени последнего сообщения (новые первыми)
+                                        String t1 = c1.getLastMessageTime();
+                                        String t2 = c2.getLastMessageTime();
+                                        if (t1 == null || t1.isEmpty())
+                                                return 1;
+                                        if (t2 == null || t2.isEmpty())
+                                                return -1;
+                                        return t2.compareTo(t1);
+                                })
                                 .collect(Collectors.toList());
 
-                // 3. Собрать ID участников, которые уже есть в диалогах (Chairman IDs)
-                java.util.Set<String> participantsInConversations = conversations.stream()
-                                .map(Conversation::getChairman)
-                                .filter(java.util.Objects::nonNull)
-                                .map(Chairman::getId)
-                                .collect(Collectors.toSet());
+                // 3. Собрать ID участников из диалогов (для фильтрации контактов)
+                Set<String> participantsInConversations = new HashSet<>();
+                for (Conversation conv : conversations) {
+                        String otherId = getOtherParticipantId(conv, user.getId());
+                        if (otherId != null) {
+                                participantsInConversations.add(otherId);
+                        }
+                }
 
-                // 4. Получить Chairman дома пользователя (фильтруем если уже есть в диалогах)
+                // 4. Получить Chairman дома пользователя (если нет диалога с ним)
                 ChatContactResponse chairman = null;
                 if (user.getHouse() != null) {
                         chairman = chairmanRepository.findByHouseId(user.getHouse().getId())
-                                        .filter(ch -> !participantsInConversations.contains(ch.getId())) // Исключить
-                                                                                                         // если есть
-                                                                                                         // диалог
+                                        .filter(ch -> !participantsInConversations.contains(ch.getId()))
                                         .map(ch -> ChatContactResponse.builder()
                                                         .id(ch.getId())
                                                         .name(ch.getFullName())
                                                         .avatar(ch.getPhoto())
                                                         .isOnline(ch.isOnline())
+                                                        .participantType("CHAIRMAN")
                                                         .build())
                                         .orElse(null);
                 }
 
-                // 5. Получить других жителей дома (без фильтрации, так как диалоги только с
-                // Chairman)
+                // 5. Получить других жителей дома (без тех кто уже в диалогах)
                 List<ChatContactResponse> contacts = new ArrayList<>();
                 if (user.getHouse() != null) {
-                        contacts = userRepository.findAllByHouseId(user.getHouse().getId()).stream()
+                        contacts = userRepository.findByHouse(user.getHouse()).stream()
                                         .filter(u -> !u.getId().equals(user.getId()))
+                                        .filter(u -> "ACTIVE".equals(u.getStatus())) // Только активные пользователи
+                                        .filter(u -> !participantsInConversations.contains(u.getId()))
                                         .map(u -> ChatContactResponse.builder()
                                                         .id(u.getId())
                                                         .name(u.getFullName())
                                                         .avatar(u.getPhoto())
                                                         .isOnline(u.isOnline())
+                                                        .participantType("USER")
                                                         .build())
                                         .collect(Collectors.toList());
                 }
@@ -135,19 +147,21 @@ public class ChatService {
                                 .orElseThrow(() -> new OperationException("отправке сообщения",
                                                 "Диалог не найден: " + conversationId, HttpStatus.NOT_FOUND));
 
-                // 2. Проверить что User участвует в диалоге
-                if (conversation.getUser() == null || !conversation.getUser().getId().equals(sender.getId())) {
+                // 2. Проверить что User участвует в диалоге (диалог есть в его conversations)
+                if (sender.getConversations() == null ||
+                                !sender.getConversations().stream().anyMatch(c -> c.getId().equals(conversationId))) {
                         throw new OperationException("отправке сообщения",
                                         "Нет доступа к диалогу", HttpStatus.FORBIDDEN);
                 }
 
                 // 3. Создать и сохранить сообщение
-                ChatMessage message = new ChatMessage();
-                message.setConversation(conversation);
-                message.setContent(content);
-                message.setSenderId(sender.getId());
-                message.setSenderType("USER");
-                message.setCreatedAt(Instant.now());
+                ChatMessage message = ChatMessage.builder()
+                                .conversation(conversation)
+                                .content(content)
+                                .senderId(sender.getId())
+                                .senderType("USER")
+                                .createdAt(Instant.now())
+                                .build();
 
                 ChatMessage savedMessage = chatMessageRepository.save(message);
                 log.info("✅ Message saved: {}", savedMessage.getId());
@@ -156,47 +170,103 @@ public class ChatService {
                 conversation.setUpdatedAt(Instant.now());
                 conversationRepository.save(conversation);
 
-                // 5. Получить получателя (Chairman)
-                Chairman recipient = conversation.getChairman();
+                // 5. Найти получателя через сообщения и отправить событие
+                String recipientId = getOtherParticipantId(conversation, sender.getId());
+                String recipientType = getOtherParticipantType(conversation, sender.getId());
 
-                // 6. Отправить событие через Redis если получатель онлайн
-                if (recipient != null && recipient.isOnline()) {
-                        log.info("📨 Recipient {} is online, publishing event via Redis", recipient.getLogin());
-                        ChatEvent event = buildChatEvent(savedMessage, recipient, sender);
-                        chatEventPublisher.publishMessageEvent(event);
-                } else {
-                        log.debug("📴 Recipient is offline, message saved to DB only");
+                if (recipientId != null && "CHAIRMAN".equals(recipientType)) {
+                        chairmanRepository.findById(recipientId).ifPresent(chairman -> {
+                                if (chairman.isOnline()) {
+                                        log.info("📨 Recipient {} is online, publishing event via Redis",
+                                                        chairman.getLogin());
+                                        ChatEvent event = buildChatEventForChairman(savedMessage, chairman, sender);
+                                        chatEventPublisher.publishMessageEvent(event);
+                                }
+                        });
+                } else if (recipientId != null && "USER".equals(recipientType)) {
+                        userRepository.findById(recipientId).ifPresent(targetUser -> {
+                                if (targetUser.isOnline()) {
+                                        log.info("📨 Recipient {} is online, publishing event via Redis",
+                                                        targetUser.getEmail());
+                                        ChatEvent event = buildChatEventForUser(savedMessage, targetUser, sender);
+                                        chatEventPublisher.publishMessageEvent(event);
+                                }
+                        });
                 }
 
                 return toMessageResponse(savedMessage, sender.getId());
         }
 
         /**
-         * Создать или получить существующий диалог с Chairman.
+         * Создать или получить существующий диалог с участником.
+         * 
+         * @param targetId   ID целевого участника (Chairman или User)
+         * @param targetType "CHAIRMAN" или "USER"
          */
-        public Conversation getOrCreateConversation(String chairmanId) {
-                User user = getCurrentUser();
+        public Conversation getOrCreateConversation(String targetId, String targetType) {
+                User currentUser = getCurrentUser();
 
-                // Проверить, существует ли диалог
-                return conversationRepository.findByChairmanIdAndUserId(chairmanId, user.getId())
-                                .orElseGet(() -> {
-                                        log.info("Creating new conversation between user {} and chairman {}",
-                                                        user.getId(), chairmanId);
+                // Проверить существует ли диалог с этим участником
+                Set<Conversation> myConversations = currentUser.getConversations();
+                if (myConversations != null) {
+                        for (Conversation conv : myConversations) {
+                                String otherId = getOtherParticipantId(conv, currentUser.getId());
+                                if (targetId.equals(otherId)) {
+                                        log.debug("Found existing conversation with {}", targetId);
+                                        return conv;
+                                }
+                        }
+                }
 
-                                        Chairman chairman = chairmanRepository.findById(chairmanId)
-                                                        .orElseThrow(() -> new OperationException("создании диалога",
-                                                                        "Председатель не найден: " + chairmanId,
-                                                                        HttpStatus.NOT_FOUND));
+                // Создать новый диалог
+                log.info("Creating new conversation between user {} and {} {}",
+                                currentUser.getId(), targetType, targetId);
 
-                                        Conversation newConversation = Conversation.builder()
-                                                        .chairman(chairman)
-                                                        .user(user)
-                                                        .createdAt(Instant.now())
-                                                        .updatedAt(Instant.now())
-                                                        .build();
+                Conversation newConversation = Conversation.builder()
+                                .createdAt(Instant.now())
+                                .updatedAt(Instant.now())
+                                .build();
+                Conversation savedConversation = conversationRepository.save(newConversation);
 
-                                        return conversationRepository.save(newConversation);
-                                });
+                // Добавить диалог текущему пользователю
+                if (currentUser.getConversations() == null) {
+                        currentUser.setConversations(new HashSet<>());
+                }
+                currentUser.getConversations().add(savedConversation);
+                userRepository.save(currentUser);
+
+                // Добавить диалог целевому участнику
+                if ("CHAIRMAN".equals(targetType)) {
+                        Chairman target = chairmanRepository.findById(targetId)
+                                        .orElseThrow(() -> new OperationException("создании диалога",
+                                                        "Председатель не найден: " + targetId, HttpStatus.NOT_FOUND));
+                        if (target.getConversations() == null) {
+                                target.setConversations(new HashSet<>());
+                        }
+                        target.getConversations().add(savedConversation);
+                        chairmanRepository.save(target);
+                } else {
+                        User target = userRepository.findById(targetId)
+                                        .orElseThrow(() -> new OperationException("создании диалога",
+                                                        "Пользователь не найден: " + targetId, HttpStatus.NOT_FOUND));
+                        if (target.getConversations() == null) {
+                                target.setConversations(new HashSet<>());
+                        }
+                        target.getConversations().add(savedConversation);
+                        userRepository.save(target);
+                }
+
+                // Создать первое системное сообщение для определения участников
+                ChatMessage initMessage = ChatMessage.builder()
+                                .conversation(savedConversation)
+                                .content("")
+                                .senderId(targetId)
+                                .senderType(targetType)
+                                .createdAt(Instant.now())
+                                .build();
+                chatMessageRepository.save(initMessage);
+
+                return savedConversation;
         }
 
         /**
@@ -207,17 +277,14 @@ public class ChatService {
 
                 User user = getCurrentUser();
 
-                // Проверить, что диалог принадлежит текущему user
-                Conversation conversation = conversationRepository.findById(conversationId)
-                                .orElseThrow(() -> new OperationException("загрузке сообщений",
-                                                "Диалог не найден: " + conversationId, HttpStatus.NOT_FOUND));
-
-                if (conversation.getUser() == null || !conversation.getUser().getId().equals(user.getId())) {
+                // Проверить доступ к диалогу
+                if (user.getConversations() == null ||
+                                !user.getConversations().stream().anyMatch(c -> c.getId().equals(conversationId))) {
                         throw new OperationException("загрузке сообщений",
                                         "Нет доступа к диалогу", HttpStatus.FORBIDDEN);
                 }
 
-                // Загрузить сообщения (новые первыми, но вернуть в правильном порядке)
+                // Загрузить сообщения
                 List<ChatMessage> messages = chatMessageRepository.findByConversationId(
                                 conversationId, PageRequest.of(0, limit));
 
@@ -226,7 +293,9 @@ public class ChatService {
                 // Развернуть список чтобы старые были первыми
                 Collections.reverse(messages);
 
+                // Фильтровать пустые системные сообщения
                 return messages.stream()
+                                .filter(msg -> msg.getContent() != null && !msg.getContent().isEmpty())
                                 .map(msg -> toMessageResponse(msg, user.getId()))
                                 .collect(Collectors.toList());
         }
@@ -241,7 +310,9 @@ public class ChatService {
                                 .orElseThrow(() -> new OperationException("получении диалога",
                                                 "Диалог не найден: " + conversationId, HttpStatus.NOT_FOUND));
 
-                if (conversation.getUser() == null || !conversation.getUser().getId().equals(user.getId())) {
+                // Проверить доступ
+                if (user.getConversations() == null ||
+                                !user.getConversations().stream().anyMatch(c -> c.getId().equals(conversationId))) {
                         throw new OperationException("получении диалога",
                                         "Нет доступа к диалогу", HttpStatus.FORBIDDEN);
                 }
@@ -249,22 +320,73 @@ public class ChatService {
                 return toConversationResponse(conversation, user.getId());
         }
 
+        // === Helper методы ===
+
+        /**
+         * Получить ID другого участника диалога через сообщения.
+         */
+        private String getOtherParticipantId(Conversation conversation, String currentUserId) {
+                List<ChatMessage> messages = chatMessageRepository.findLatestByConversationId(conversation.getId());
+                return messages.stream()
+                                .map(ChatMessage::getSenderId)
+                                .filter(id -> !id.equals(currentUserId))
+                                .findFirst()
+                                .orElse(null);
+        }
+
+        /**
+         * Получить тип другого участника диалога через сообщения.
+         */
+        private String getOtherParticipantType(Conversation conversation, String currentUserId) {
+                List<ChatMessage> messages = chatMessageRepository.findLatestByConversationId(conversation.getId());
+                return messages.stream()
+                                .filter(msg -> !msg.getSenderId().equals(currentUserId))
+                                .map(ChatMessage::getSenderType)
+                                .findFirst()
+                                .orElse(null);
+        }
+
         /**
          * Преобразовать Conversation в DTO.
          */
         private ChatConversationResponse toConversationResponse(Conversation conversation, String currentUserId) {
-                Chairman chairman = conversation.getChairman();
                 List<ChatMessage> lastMessages = chatMessageRepository.findLatestByConversationId(conversation.getId());
                 ChatMessage lastMessage = lastMessages.isEmpty() ? null : lastMessages.get(0);
 
+                // Найти другого участника
+                String otherId = getOtherParticipantId(conversation, currentUserId);
+                String otherType = getOtherParticipantType(conversation, currentUserId);
+
+                String name = "Новый диалог";
+                String avatar = null;
+                boolean online = false;
+                String participantType = otherType;
+
+                if (otherId != null && "CHAIRMAN".equals(otherType)) {
+                        Chairman ch = chairmanRepository.findById(otherId).orElse(null);
+                        if (ch != null) {
+                                name = ch.getFullName();
+                                avatar = ch.getPhoto();
+                                online = ch.isOnline();
+                        }
+                } else if (otherId != null && "USER".equals(otherType)) {
+                        User u = userRepository.findById(otherId).orElse(null);
+                        if (u != null) {
+                                name = u.getFullName();
+                                avatar = u.getPhoto();
+                                online = u.isOnline();
+                        }
+                }
+
                 return ChatConversationResponse.builder()
                                 .id(conversation.getId())
-                                .participantId(chairman != null ? chairman.getId() : null)
-                                .name(chairman != null ? chairman.getFullName() : "Неизвестный")
-                                .avatar(chairman != null ? chairman.getPhoto() : null)
+                                .participantId(otherId)
+                                .name(name)
+                                .avatar(avatar)
                                 .lastMessage(lastMessage != null ? lastMessage.getContent() : "")
                                 .lastMessageTime(lastMessage != null ? lastMessage.getCreatedAt().toString() : "")
-                                .isOnline(chairman != null && chairman.isOnline())
+                                .isOnline(online)
+                                .participantType(participantType)
                                 .build();
         }
 
@@ -286,8 +408,6 @@ public class ChatService {
                 }
 
                 boolean isOwn = message.getSenderId().equals(currentUserId);
-                log.debug("Message {} senderId={}, currentUserId={}, isOwn={}",
-                                message.getId(), message.getSenderId(), currentUserId, isOwn);
 
                 return ChatMessageResponse.builder()
                                 .id(message.getId())
@@ -303,20 +423,42 @@ public class ChatService {
         }
 
         /**
-         * Построить ChatEvent для Redis Pub/Sub.
+         * Построить ChatEvent для Chairman.
          */
-        private ChatEvent buildChatEvent(ChatMessage message, Chairman recipient, User sender) {
+        private ChatEvent buildChatEventForChairman(ChatMessage message, Chairman recipient, User sender) {
                 return ChatEvent.builder()
                                 .eventType("MESSAGE_SENT")
                                 .targetUserId(recipient.getId())
                                 .targetUserRole("CHAIRMAN")
                                 .conversationId(message.getConversation().getId())
+                                .messageId(message.getId())
                                 .senderId(sender.getId())
                                 .senderName(sender.getFullName())
                                 .senderAvatar(sender.getPhoto())
+                                .senderType("USER")
                                 .lastMessage(message.getContent())
                                 .timestamp(message.getCreatedAt())
-                                .isOnline(sender.isOnline()) // Sender's online status
+                                .isOnline(sender.isOnline())
+                                .build();
+        }
+
+        /**
+         * Построить ChatEvent для User.
+         */
+        private ChatEvent buildChatEventForUser(ChatMessage message, User recipient, User sender) {
+                return ChatEvent.builder()
+                                .eventType("MESSAGE_SENT")
+                                .targetUserId(recipient.getId())
+                                .targetUserRole("USER")
+                                .conversationId(message.getConversation().getId())
+                                .messageId(message.getId())
+                                .senderId(sender.getId())
+                                .senderName(sender.getFullName())
+                                .senderAvatar(sender.getPhoto())
+                                .senderType("USER")
+                                .lastMessage(message.getContent())
+                                .timestamp(message.getCreatedAt())
+                                .isOnline(sender.isOnline())
                                 .build();
         }
 }

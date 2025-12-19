@@ -68,28 +68,11 @@ public class ChatEventSubscriber {
                     "/queue/sidebar",
                     event);
 
-            // ДОБАВЛЕНО: Broadcast сообщение в топик чата для тех, у кого чат открыт
-            if (event.getConversationId() != null && "MESSAGE_SENT".equals(event.getEventType())) {
-                log.info("📨 Broadcasting message to /topic/chat/{}", event.getConversationId());
-
-                // Создаём DTO сообщения для отображения в чате (HashMap вместо Map.of -
-                // допускает null)
-                java.util.Map<String, Object> chatMessageResponse = new java.util.HashMap<>();
-                chatMessageResponse.put("id", java.util.UUID.randomUUID().toString());
-                chatMessageResponse.put("conversationId", event.getConversationId());
-                chatMessageResponse.put("senderId", event.getSenderId());
-                chatMessageResponse.put("senderName", event.getSenderName());
-                chatMessageResponse.put("senderAvatar", event.getSenderAvatar());
-                chatMessageResponse.put("senderType", "CHAIRMAN");
-                chatMessageResponse.put("content", event.getLastMessage());
-                chatMessageResponse.put("timestamp",
-                        event.getTimestamp() != null ? event.getTimestamp().toString() : null);
-                chatMessageResponse.put("isOwn", false);
-
-                messagingTemplate.convertAndSend(
-                        "/topic/chat/" + event.getConversationId(),
-                        chatMessageResponse);
-            }
+            // NOTE: Не отправляем в /topic/chat/{id} здесь, чтобы избежать дублирования.
+            // Сообщение будет показано через:
+            // - @SendTo в ChatWebSocketController для отправителя
+            // - handleSidebarEvent на фронтенде создаст уведомление для получателя
+            // - Получатель увидит сообщение при выборе/обновлении беседы
 
         } catch (Exception e) {
             log.error("❌ Failed to handle message event from Redis: {}", e.getMessage(), e);

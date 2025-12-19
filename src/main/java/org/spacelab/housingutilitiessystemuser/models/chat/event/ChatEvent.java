@@ -40,6 +40,11 @@ public class ChatEvent implements Serializable {
     private String conversationId;
 
     /**
+     * ID сообщения (для событий сообщений)
+     */
+    private String messageId;
+
+    /**
      * ID отправителя сообщения
      */
     private String senderId;
@@ -53,6 +58,11 @@ public class ChatEvent implements Serializable {
      * Аватар отправителя (путь к изображению)
      */
     private String senderAvatar;
+
+    /**
+     * Тип отправителя: CHAIRMAN или USER
+     */
+    private String senderType;
 
     /**
      * Превью последнего сообщения

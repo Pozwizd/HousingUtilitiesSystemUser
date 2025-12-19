@@ -11,31 +11,6 @@
 
 <body>
     <div layout:fragment="content">
-        <div class="d-flex align-items-center justify-content-between flex-wrap gap-3 mb-4">
-            <div class="d-flex align-items-center gap-3">
-                <div class="avatar avatar-lg bg-label-primary">
-                    <span class="avatar-initial rounded-circle">
-                        <i class="icon-base ti tabler-messages"></i>
-                    </span>
-                </div>
-                <div>
-                    <h4 class="mb-1" data-i18n="pages.chat">Чат</h4>
-                    <p class="mb-0 text-body-secondary" data-i18n="chat.subtitle">Общайтесь с председателем и жителями
-                        дома</p>
-                </div>
-            </div>
-            <div class="d-flex align-items-center gap-2">
-                <button type="button" class="btn btn-label-secondary" id="chat-refresh-btn">
-                    <i class="icon-base ti tabler-refresh me-1"></i>
-                    <span data-i18n="chat.refresh">Обновить</span>
-                </button>
-                <button type="button" class="btn btn-primary" id="chat-new-conversation-btn">
-                    <i class="icon-base ti tabler-message-plus me-1"></i>
-                    <span data-i18n="chat.newConversation">Новый диалог</span>
-                </button>
-            </div>
-        </div>
-
         <div class="app-chat card overflow-hidden">
             <div class="row g-0">
                 <!-- Contacts -->
@@ -279,22 +254,29 @@
                 li.className = 'chat-contact-list-item px-4 py-3 cursor-pointer';
                 li.setAttribute('data-conversation-id', conv.id);
                 li.setAttribute('data-participant-id', conv.participantId || ''); // For presence updates
+                li.setAttribute('data-participant-type', conv.participantType || ''); // For chairman badge
                 li.onclick = () => selectConversation(conv.id, conv.name);
 
                 const avatarClass = conv.online ? 'avatar-online' : 'avatar-offline';
                 const initial = conv.name ? conv.name.charAt(0).toUpperCase() : '?';
                 const timeStr = conv.lastMessageTime ? formatTime(conv.lastMessageTime) : '';
+                const isChairman = conv.participantType === 'CHAIRMAN';
+                const avatarBgClass = isChairman ? 'bg-label-warning' : 'bg-label-primary';
+                const chairmanBadge = isChairman ? '<span class="badge bg-label-warning ms-2">Председатель</span>' : '';
 
                 li.innerHTML = `
                     <div class="d-flex align-items-center gap-3">
                         <div class="avatar ${avatarClass}">
                             ${conv.avatar
                         ? `<img src="${contextPath}${conv.avatar}" class="rounded-circle" alt="${conv.name}">`
-                        : `<span class="avatar-initial bg-label-primary rounded-circle">${initial}</span>`
+                        : `<span class="avatar-initial ${avatarBgClass} rounded-circle">${initial}</span>`
                     }
                         </div>
                         <div class="flex-grow-1 overflow-hidden">
-                            <h6 class="mb-0 text-truncate">${conv.name || 'Без имени'}</h6>
+                            <div class="d-flex align-items-center">
+                                <h6 class="mb-0 text-truncate">${conv.name || 'Без имени'}</h6>
+                                ${chairmanBadge}
+                            </div>
                             <small class="text-body-secondary text-truncate chat-message-preview">${conv.lastMessage || ''}</small>
                         </div>
                         <small class="text-body-secondary chat-message-time">${timeStr}</small>
@@ -308,7 +290,7 @@
                 const li = document.createElement('li');
                 li.className = 'chat-contact-list-item px-4 py-3 cursor-pointer';
                 li.setAttribute('data-user-id', chairman.id);
-                li.onclick = () => startConversationWith(chairman.id, chairman.name);
+                li.onclick = () => startConversationWith(chairman.id, chairman.name, chairman.participantType || 'CHAIRMAN');
 
                 const avatarClass = chairman.online ? 'avatar-online' : 'avatar-offline';
                 const initial = chairman.name ? chairman.name.charAt(0).toUpperCase() : '?';
@@ -336,7 +318,7 @@
                 const li = document.createElement('li');
                 li.className = 'chat-contact-list-item px-4 py-3 cursor-pointer';
                 li.setAttribute('data-user-id', contact.id);
-                li.onclick = () => startConversationWith(contact.id, contact.name);
+                li.onclick = () => startConversationWith(contact.id, contact.name, contact.participantType || 'USER');
 
                 const avatarClass = contact.online ? 'avatar-online' : 'avatar-offline';
                 const initial = contact.name ? contact.name.charAt(0).toUpperCase() : '?';
@@ -435,6 +417,7 @@
                         const newConv = createConversationItem({
                             id: event.conversationId,
                             participantId: event.senderId,
+                            participantType: event.senderType, // "CHAIRMAN" or "USER" for badge display
                             name: event.senderName,
                             avatar: event.senderAvatar,
                             lastMessage: event.lastMessage,
@@ -469,8 +452,22 @@
                         }
                     }
 
-                    // Show notification if not current conversation
-                    if (currentConversationId !== event.conversationId) {
+                    // If this is the currently active conversation, append the message
+                    if (currentConversationId === event.conversationId) {
+                        console.log('[Chat] Active conversation received message via sidebar event, appending...');
+                        appendMessage({
+                            id: event.messageId || event.conversationId + '-' + Date.now(), // Use messageId if available
+                            conversationId: event.conversationId,
+                            senderId: event.senderId,
+                            senderName: event.senderName,
+                            senderAvatar: event.senderAvatar,
+                            senderType: event.senderType,
+                            content: event.lastMessage,
+                            timestamp: event.timestamp,
+                            isOwn: false
+                        });
+                    } else {
+                        // Show notification if not current conversation
                         showNotification(event.senderName, event.lastMessage);
                     }
                 }
@@ -710,8 +707,8 @@
             }
 
             // === Start Conversation With User/Chairman ===
-            async function startConversationWith(userId, name) {
-                console.log('[Chat] Starting conversation with:', userId);
+            async function startConversationWith(userId, name, targetType) {
+                console.log('[Chat] Starting conversation with:', userId, 'type:', targetType);
                 try {
                     const response = await fetch(contextPath + 'chat/conversation', {
                         method: 'POST',
@@ -720,7 +717,7 @@
                             'Content-Type': 'application/json',
                             'Accept': 'application/json'
                         },
-                        body: JSON.stringify({ userId: userId })
+                        body: JSON.stringify({ userId: userId, targetType: targetType || 'USER' })
                     });
 
                     if (!response.ok) {

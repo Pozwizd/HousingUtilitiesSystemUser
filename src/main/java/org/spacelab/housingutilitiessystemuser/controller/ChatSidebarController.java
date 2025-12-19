@@ -49,16 +49,17 @@ public class ChatSidebarController {
     }
 
     /**
-     * Создать или получить существующий диалог с Chairman.
+     * Создать или получить существующий диалог с участником.
      */
     @PostMapping("/chat/conversation")
     @ResponseBody
     public ResponseEntity<ChatConversationResponse> getOrCreateConversation(
             @RequestBody Map<String, String> request) {
-        String chairmanId = request.get("userId"); // Frontend sends userId, which is Chairman ID
-        log.info("📥 POST /chat/conversation with chairmanId: {}", chairmanId);
+        String targetId = request.get("userId") != null ? request.get("userId") : request.get("targetId");
+        String targetType = request.get("targetType") != null ? request.get("targetType") : "CHAIRMAN";
+        log.info("📥 POST /chat/conversation with targetId: {}, targetType: {}", targetId, targetType);
 
-        Conversation conversation = chatService.getOrCreateConversation(chairmanId);
+        Conversation conversation = chatService.getOrCreateConversation(targetId, targetType);
         ChatConversationResponse response = chatService.getConversationInfo(conversation.getId());
         return ResponseEntity.ok(response);
     }

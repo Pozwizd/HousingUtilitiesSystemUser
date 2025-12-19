@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:layout="http://www.ultraq.net.nz/thymeleaf/layout" xmlns:th="http://www.thymeleaf.org"
+    layout:decorate="~{template/layout}">
+
+<head>
+    <title>Новое сообщение</title>
+    <th:block layout:fragment="page_css">
+        <style>
+            .new-request-card {
+                background: linear-gradient(135deg, #a8d5a2 0%, #8bc48a 100%);
+                border-radius: 8px;
+                padding: 20px;
+            }
+
+            .card-header-custom {
+                background: #6b9d67;
+                color: white;
+                padding: 15px 20px;
+                border-radius: 8px 8px 0 0;
+                text-align: center;
+            }
+
+            .form-container {
+                background: #d4edda;
+                padding: 20px;
+                border-radius: 0 0 8px 8px;
+            }
+
+            .form-control-custom {
+                border: 1px solid #a8d5a2;
+                border-radius: 4px;
+                padding: 10px;
+                width: 100%;
+                margin-bottom: 15px;
+            }
+
+            .form-control-custom:focus {
+                outline: none;
+                border-color: #6b9d67;
+            }
+
+            .textarea-custom {
+                min-height: 200px;
+                resize: vertical;
+            }
+
+            .btn-container {
+                display: flex;
+                justify-content: flex-end;
+                gap: 10px;
+                margin-top: 15px;
+            }
+        </style>
+    </th:block>
+</head>
+
+<body>
+    <div layout:fragment="content" class="container-xxl flex-grow-1 container-p-y">
+        <div class="new-request-card">
+            <div class="card-header-custom">
+                <h5 class="mb-0">Новое сообщение</h5>
+            </div>
+            <div class="form-container">
+                <input type="text" id="subjectInput" class="form-control-custom" placeholder="Тема сообщения">
+
+                <textarea id="messageInput" class="form-control-custom textarea-custom"
+                    placeholder="Текст сообщения"></textarea>
+
+                <div class="btn-container">
+                    <button type="button" class="btn btn-outline-secondary"
+                        onclick="window.history.back()">Отменить</button>
+                    <button type="button" class="btn btn-success" id="sendBtn">Отправить</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <th:block layout:fragment="page_js">
+        <script th:inline="javascript">
+            window.contextPath = '[[@{/}]]'.replaceAll('"', '').replace(/\/$/, '');
+        </script>
+        <script>
+            $(document).ready(function () {
+                $('#sendBtn').click(function () {
+                    const subject = $('#subjectInput').val().trim();
+                    const message = $('#messageInput').val().trim();
+
+                    if (!subject) {
+                        alert('Введите тему сообщения');
+                        return;
+                    }
+
+                    if (!message) {
+                        alert('Введите текст сообщения');
+                        return;
+                    }
+
+                    $.ajax({
+                        url: window.contextPath + '/api/requests',
+                        type: 'POST',
+                        contentType: 'application/json',
+                        data: JSON.stringify({
+                            subject: subject,
+                            message: message
+                        }),
+                        success: function (response) {
+                            alert('Сообщение отправлено!');
+                            window.location.href = window.contextPath + '/requests/';
+                        },
+                        error: function (xhr, status, error) {
+                            console.error('Error creating request:', error);
+                            alert('Ошибка отправки сообщения');
+                        }
+                    });
+                });
+            });
+        </script>
+    </th:block>
+</body>
+
+</html>

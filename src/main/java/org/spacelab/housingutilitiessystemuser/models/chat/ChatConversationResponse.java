@@ -14,10 +14,11 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class ChatConversationResponse {
     String id;
-    String participantId; // Chairman ID для presence tracking
-    String name; // Имя собеседника (Chairman)
+    String participantId; // ID собеседника (Chairman или User)
+    String name; // Имя собеседника
     String avatar;
     String lastMessage;
     String lastMessageTime;
     boolean isOnline;
+    String participantType; // "CHAIRMAN" или "USER"
 }

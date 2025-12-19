@@ -5,8 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.spacelab.housingutilitiessystemuser.entity.Chairman;
-import org.spacelab.housingutilitiessystemuser.entity.User;
 import org.springframework.data.annotation.CreatedDate;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
@@ -17,8 +15,10 @@ import java.time.Instant;
 import java.util.Set;
 
 /**
- * Диалог между Chairman и User.
- * Используется та же схема что и в Chairman модуле для совместимости.
+ * Диалог в чате.
+ * Участники хранятся в сущностях User и Chairman (Set<Conversation>
+ * conversations).
+ * Информация об участниках определяется через ChatMessage.senderId/senderType.
  */
 @Data
 @Builder
@@ -28,14 +28,6 @@ import java.util.Set;
 public class Conversation {
     @Id
     private String id;
-
-    @DocumentReference(lazy = true)
-    @JsonManagedReference
-    private Chairman chairman;
-
-    @DocumentReference(lazy = true)
-    @JsonManagedReference
-    private User user;
 
     @Indexed
     @DocumentReference(lazy = true)

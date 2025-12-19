@@ -1,6 +1,7 @@
 package org.spacelab.housingutilitiessystemuser.entity;
 
 import lombok.Data;
+import org.spacelab.housingutilitiessystemuser.entity.chat.Conversation;
 import org.spacelab.housingutilitiessystemuser.entity.location.City;
 import org.spacelab.housingutilitiessystemuser.entity.location.House;
 import org.spacelab.housingutilitiessystemuser.entity.location.Street;
@@ -9,6 +10,10 @@ import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.DocumentReference;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 @Data
 @Document
@@ -42,6 +47,12 @@ public class User {
     private boolean online;
     private Instant lastActiveAt;
     private boolean enabled = true; // Default to enabled
+
+    @DocumentReference(lazy = true)
+    private Set<Conversation> conversations = new HashSet<>();
+
+    @DocumentReference(lazy = true)
+    private List<Bill> bills = new ArrayList<>();
 
     public String getFullName() {
         return lastName + " " + firstName + " " + middleName;

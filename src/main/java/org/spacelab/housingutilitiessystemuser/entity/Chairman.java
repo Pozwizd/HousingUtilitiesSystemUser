@@ -18,6 +18,10 @@ import org.springframework.security.core.userdetails.UserDetails;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashSet;
+import java.util.Set;
+
+import org.spacelab.housingutilitiessystemuser.entity.chat.Conversation;
 
 @Data
 @Document
@@ -49,6 +53,11 @@ public class Chairman implements UserDetails {
     @DocumentReference(lazy = true)
     @ToString.Exclude
     private House house;
+
+    @DocumentReference(lazy = true)
+    @ToString.Exclude
+    @Default
+    private Set<Conversation> conversations = new HashSet<>();
 
     public String getFullName() {
         return lastName + " " + firstName + " " + middleName;
