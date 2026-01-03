@@ -107,7 +107,8 @@ class JavaMailServiceTest {
             doThrow(new MailSendException("Send failed")).when(mailSender).send(any(MimeMessage.class));
 
             // MailSendException is not caught, it propagates directly
-            assertThatThrownBy(() -> javaMailService.sendHtmlEmail("to@test.com", "Subject", "<html>Body</html>", "from@test.com"))
+            assertThatThrownBy(
+                    () -> javaMailService.sendHtmlEmail("to@test.com", "Subject", "<html>Body</html>", "from@test.com"))
                     .isInstanceOf(Exception.class);
         }
 
@@ -116,7 +117,8 @@ class JavaMailServiceTest {
         void sendHtmlEmail_shouldThrowRuntimeExceptionOnMessagingException() throws Exception {
             MimeMessage realMimeMessage = mock(MimeMessage.class);
             when(mailSender.createMimeMessage()).thenReturn(realMimeMessage);
-            doThrow(new MessagingException("Messaging error")).when(realMimeMessage).setContent(any(), any());
+            doThrow(new MessagingException("Messaging error")).when(realMimeMessage)
+                    .setContent(any(jakarta.mail.Multipart.class));
 
             assertThatThrownBy(() -> javaMailService.sendHtmlEmail("to@test.com", "Subject", "<html>Body</html>"))
                     .isInstanceOf(RuntimeException.class)
@@ -128,9 +130,11 @@ class JavaMailServiceTest {
         void sendHtmlEmail_withFrom_shouldThrowRuntimeExceptionOnMessagingException() throws Exception {
             MimeMessage realMimeMessage = mock(MimeMessage.class);
             when(mailSender.createMimeMessage()).thenReturn(realMimeMessage);
-            doThrow(new MessagingException("Messaging error")).when(realMimeMessage).setContent(any(), any());
+            doThrow(new MessagingException("Messaging error")).when(realMimeMessage)
+                    .setContent(any(jakarta.mail.Multipart.class));
 
-            assertThatThrownBy(() -> javaMailService.sendHtmlEmail("to@test.com", "Subject", "<html>Body</html>", "from@test.com"))
+            assertThatThrownBy(
+                    () -> javaMailService.sendHtmlEmail("to@test.com", "Subject", "<html>Body</html>", "from@test.com"))
                     .isInstanceOf(RuntimeException.class)
                     .hasMessageContaining("Failed to send HTML email");
         }
