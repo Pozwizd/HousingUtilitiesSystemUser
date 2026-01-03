@@ -27,9 +27,7 @@ public class BillService {
     private final BillRepository billRepository;
     private static final DateTimeFormatter DATE_FORMATTER = DateTimeFormatter.ofPattern("dd.MM.yyyy");
 
-    /**
-     * Получить все счета пользователя с фильтрацией и пагинацией
-     */
+    
     public Page<Bill> findByUserWithFilters(User user, String billNumber, LocalDate startDate,
             LocalDate endDate, Pageable pageable) {
         if (user == null || user.getBills() == null || user.getBills().isEmpty()) {
@@ -38,23 +36,23 @@ public class BillService {
 
         List<Bill> allBills = user.getBills();
 
-        // Применяем фильтры
+        
         List<Bill> filteredBills = allBills.stream()
                 .filter(bill -> {
-                    // Фильтр по номеру счета
+                    
                     if (billNumber != null && !billNumber.trim().isEmpty()) {
                         if (bill.getBillNumber() == null ||
                                 !bill.getBillNumber().toLowerCase().contains(billNumber.toLowerCase())) {
                             return false;
                         }
                     }
-                    // Фильтр по дате начала
+                    
                     if (startDate != null && bill.getDate() != null) {
                         if (bill.getDate().isBefore(startDate)) {
                             return false;
                         }
                     }
-                    // Фильтр по дате окончания
+                    
                     if (endDate != null && bill.getDate() != null) {
                         if (bill.getDate().isAfter(endDate)) {
                             return false;
@@ -62,11 +60,11 @@ public class BillService {
                     }
                     return true;
                 })
-                // Сортировка по дате (DESC по умолчанию)
+                
                 .sorted(Comparator.comparing(Bill::getDate, Comparator.nullsLast(Comparator.reverseOrder())))
                 .collect(Collectors.toList());
 
-        // Применяем пагинацию
+        
         int start = (int) pageable.getOffset();
         int end = Math.min((start + pageable.getPageSize()), filteredBills.size());
 
@@ -78,35 +76,27 @@ public class BillService {
         return new PageImpl<>(pagedBills, pageable, filteredBills.size());
     }
 
-    /**
-     * Получить счет по ID
-     */
+    
     public Optional<Bill> findById(String id) {
         return billRepository.findById(id);
     }
 
-    /**
-     * Сохранить счет
-     */
+    
     public Bill save(Bill bill) {
         return billRepository.save(bill);
     }
 
-    /**
-     * Сохранить список счетов
-     */
+    
     public List<Bill> saveAll(List<Bill> bills) {
         return billRepository.saveAll(bills);
     }
 
-    /**
-     * Генерация Excel файла со счетами
-     */
+    
     public byte[] generateExcel(List<Bill> bills) throws IOException {
         try (Workbook workbook = new XSSFWorkbook()) {
             Sheet sheet = workbook.createSheet("Счета");
 
-            // Стили для заголовка
+            
             CellStyle headerStyle = workbook.createCellStyle();
             Font headerFont = workbook.createFont();
             headerFont.setBold(true);
@@ -118,14 +108,14 @@ public class BillService {
             headerStyle.setBorderLeft(BorderStyle.THIN);
             headerStyle.setBorderRight(BorderStyle.THIN);
 
-            // Стиль для данных
+            
             CellStyle dataStyle = workbook.createCellStyle();
             dataStyle.setBorderBottom(BorderStyle.THIN);
             dataStyle.setBorderTop(BorderStyle.THIN);
             dataStyle.setBorderLeft(BorderStyle.THIN);
             dataStyle.setBorderRight(BorderStyle.THIN);
 
-            // Создание заголовка
+            
             Row headerRow = sheet.createRow(0);
             String[] headers = { "№ п/п", "№ Квитанции", "Дата" };
             for (int i = 0; i < headers.length; i++) {
@@ -134,7 +124,7 @@ public class BillService {
                 cell.setCellStyle(headerStyle);
             }
 
-            // Заполнение данными
+            
             int rowNum = 1;
             for (Bill bill : bills) {
                 Row row = sheet.createRow(rowNum);
@@ -154,7 +144,7 @@ public class BillService {
                 rowNum++;
             }
 
-            // Автоподбор ширины колонок
+            
             for (int i = 0; i < headers.length; i++) {
                 sheet.autoSizeColumn(i);
             }
@@ -165,9 +155,7 @@ public class BillService {
         }
     }
 
-    /**
-     * Получить отфильтрованные счета пользователя (без пагинации, для Excel)
-     */
+    
     public List<Bill> getFilteredBills(User user, String billNumber, LocalDate startDate, LocalDate endDate) {
         if (user == null || user.getBills() == null || user.getBills().isEmpty()) {
             return List.of();

@@ -10,7 +10,7 @@ public class ProfileController {
 
     @GetMapping({ "", "/" })
     public String getProfilePage() {
-        // Редирект на главную страницу, которая теперь показывает профиль
+        
         return "redirect:/";
     }
 }

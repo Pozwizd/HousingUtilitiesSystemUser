@@ -68,8 +68,73 @@
         });
     </script>
 
+    <!-- Universal Modal Functions -->
+    <script>
+        // Universal confirm modal - replacement for native confirm()
+        function showConfirmModal(title, message, onConfirm, options = {}) {
+            const modal = document.getElementById('universalConfirmModal');
+            const modalTitle = document.getElementById('confirmModalTitle');
+            const modalBody = document.getElementById('confirmModalBody');
+            const confirmBtn = document.getElementById('confirmModalBtn');
+
+            modalTitle.textContent = title || 'Подтверждение';
+            modalBody.textContent = message || 'Вы уверены?';
+            confirmBtn.textContent = options.confirmText || 'Подтвердить';
+            confirmBtn.className = 'btn ' + (options.confirmClass || 'btn-primary');
+
+            // Remove old event listeners
+            const newConfirmBtn = confirmBtn.cloneNode(true);
+            confirmBtn.parentNode.replaceChild(newConfirmBtn, confirmBtn);
+
+            // Add new event listener
+            newConfirmBtn.addEventListener('click', function () {
+                const bsModal = bootstrap.Modal.getInstance(modal);
+                bsModal.hide();
+                if (typeof onConfirm === 'function') {
+                    onConfirm();
+                }
+            });
+
+            const bsModal = new bootstrap.Modal(modal);
+            bsModal.show();
+        }
+
+        // Universal alert/toast - replacement for native alert()
+        function showAlert(message, type = 'info', duration = 4000) {
+            const toast = document.getElementById('universalToast');
+            const toastIcon = document.getElementById('toastIcon');
+            const toastTitle = document.getElementById('toastTitle');
+            const toastBody = document.getElementById('toastBody');
+
+            // Set content
+            toastBody.textContent = message;
+
+            // Set type-specific styling
+            const types = {
+                success: { icon: 'tabler-check', title: 'Успешно', bg: 'bg-success', text: 'text-white' },
+                error: { icon: 'tabler-x', title: 'Ошибка', bg: 'bg-danger', text: 'text-white' },
+                warning: { icon: 'tabler-alert-triangle', title: 'Внимание', bg: 'bg-warning', text: 'text-dark' },
+                info: { icon: 'tabler-info-circle', title: 'Информация', bg: 'bg-info', text: 'text-white' }
+            };
+
+            const config = types[type] || types.info;
+
+            toastIcon.className = 'icon-base ti ' + config.icon + ' me-2';
+            toastTitle.textContent = config.title;
+
+            // Reset and apply background
+            toast.classList.remove('bg-success', 'bg-danger', 'bg-warning', 'bg-info', 'text-white', 'text-dark');
+            toast.classList.add(config.bg, config.text);
+
+            // Show toast
+            const bsToast = new bootstrap.Toast(toast, { delay: duration });
+            bsToast.show();
+        }
+    </script>
+
     <!-- Page JS -->
     <th:block layout:fragment="page_js"></th:block>
+
 </div>
 
 </html>

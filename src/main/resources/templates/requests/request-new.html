@@ -5,71 +5,44 @@
 <head>
     <title>Новое сообщение</title>
     <th:block layout:fragment="page_css">
-        <style>
-            .new-request-card {
-                background: linear-gradient(135deg, #a8d5a2 0%, #8bc48a 100%);
-                border-radius: 8px;
-                padding: 20px;
-            }
-
-            .card-header-custom {
-                background: #6b9d67;
-                color: white;
-                padding: 15px 20px;
-                border-radius: 8px 8px 0 0;
-                text-align: center;
-            }
-
-            .form-container {
-                background: #d4edda;
-                padding: 20px;
-                border-radius: 0 0 8px 8px;
-            }
-
-            .form-control-custom {
-                border: 1px solid #a8d5a2;
-                border-radius: 4px;
-                padding: 10px;
-                width: 100%;
-                margin-bottom: 15px;
-            }
-
-            .form-control-custom:focus {
-                outline: none;
-                border-color: #6b9d67;
-            }
-
-            .textarea-custom {
-                min-height: 200px;
-                resize: vertical;
-            }
-
-            .btn-container {
-                display: flex;
-                justify-content: flex-end;
-                gap: 10px;
-                margin-top: 15px;
-            }
-        </style>
     </th:block>
 </head>
 
 <body>
     <div layout:fragment="content" class="container-xxl flex-grow-1 container-p-y">
-        <div class="new-request-card">
-            <div class="card-header-custom">
-                <h5 class="mb-0">Новое сообщение</h5>
-            </div>
-            <div class="form-container">
-                <input type="text" id="subjectInput" class="form-control-custom" placeholder="Тема сообщения">
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0">Новое сообщение</h5>
+                        <a th:href="@{/requests/}" class="btn btn-label-secondary">
+                            <i class="icon-base ti tabler-arrow-left me-1"></i>
+                            Назад
+                        </a>
+                    </div>
+                    <div class="card-body">
+                        <form id="feedbackForm">
+                            <div class="mb-4">
+                                <label for="subjectInput" class="form-label">Тема сообщения</label>
+                                <input type="text" id="subjectInput" class="form-control"
+                                    placeholder="Введите тему сообщения" required>
+                            </div>
 
-                <textarea id="messageInput" class="form-control-custom textarea-custom"
-                    placeholder="Текст сообщения"></textarea>
+                            <div class="mb-4">
+                                <label for="messageInput" class="form-label">Текст сообщения</label>
+                                <textarea id="messageInput" class="form-control" rows="8"
+                                    placeholder="Введите текст сообщения" required></textarea>
+                            </div>
 
-                <div class="btn-container">
-                    <button type="button" class="btn btn-outline-secondary"
-                        onclick="window.history.back()">Отменить</button>
-                    <button type="button" class="btn btn-success" id="sendBtn">Отправить</button>
+                            <div class="d-flex justify-content-end gap-3">
+                                <a th:href="@{/requests/}" class="btn btn-label-secondary">Отменить</a>
+                                <button type="submit" class="btn btn-primary" id="sendBtn">
+                                    <i class="icon-base ti tabler-send me-1"></i>
+                                    Отправить
+                                </button>
+                            </div>
+                        </form>
+                    </div>
                 </div>
             </div>
         </div>
@@ -81,19 +54,23 @@
         </script>
         <script>
             $(document).ready(function () {
-                $('#sendBtn').click(function () {
+                $('#feedbackForm').submit(function (e) {
+                    e.preventDefault();
+
                     const subject = $('#subjectInput').val().trim();
                     const message = $('#messageInput').val().trim();
 
                     if (!subject) {
-                        alert('Введите тему сообщения');
+                        showAlert('Введите тему сообщения', 'warning');
                         return;
                     }
 
                     if (!message) {
-                        alert('Введите текст сообщения');
+                        showAlert('Введите текст сообщения', 'warning');
                         return;
                     }
+
+                    $('#sendBtn').prop('disabled', true).html('<span class="spinner-border spinner-border-sm me-1"></span> Отправка...');
 
                     $.ajax({
                         url: window.contextPath + '/api/requests',
@@ -104,12 +81,13 @@
                             message: message
                         }),
                         success: function (response) {
-                            alert('Сообщение отправлено!');
+                            showAlert('Сообщение отправлено!', 'success');
                             window.location.href = window.contextPath + '/requests/';
                         },
                         error: function (xhr, status, error) {
                             console.error('Error creating request:', error);
-                            alert('Ошибка отправки сообщения');
+                            showAlert('Ошибка отправки сообщения', 'error');
+                            $('#sendBtn').prop('disabled', false).html('<i class="icon-base ti tabler-send me-1"></i> Отправить');
                         }
                     });
                 });

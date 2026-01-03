@@ -14,9 +14,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Контроллер для работы с сайдбаром чата и диалогами.
- */
+
 @Controller
 @RequiredArgsConstructor
 @Slf4j
@@ -24,9 +22,7 @@ public class ChatSidebarController {
 
     private final ChatService chatService;
 
-    /**
-     * Получить данные для сайдбара чата.
-     */
+    
     @GetMapping("/chat/sidebar")
     @ResponseBody
     public ResponseEntity<ChatSidebarResponse> getSidebar() {
@@ -35,9 +31,7 @@ public class ChatSidebarController {
         return ResponseEntity.ok(sidebar);
     }
 
-    /**
-     * Получить сообщения диалога.
-     */
+    
     @GetMapping("/chat/conversation/{id}/messages")
     @ResponseBody
     public ResponseEntity<List<ChatMessageResponse>> getMessages(
@@ -48,9 +42,7 @@ public class ChatSidebarController {
         return ResponseEntity.ok(messages);
     }
 
-    /**
-     * Создать или получить существующий диалог с участником.
-     */
+    
     @PostMapping("/chat/conversation")
     @ResponseBody
     public ResponseEntity<ChatConversationResponse> getOrCreateConversation(
@@ -64,9 +56,7 @@ public class ChatSidebarController {
         return ResponseEntity.ok(response);
     }
 
-    /**
-     * Получить информацию о диалоге.
-     */
+    
     @GetMapping("/chat/conversation/{id}")
     @ResponseBody
     public ResponseEntity<ChatConversationResponse> getConversationInfo(@PathVariable String id) {

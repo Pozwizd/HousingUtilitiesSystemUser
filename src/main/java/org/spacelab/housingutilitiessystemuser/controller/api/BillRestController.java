@@ -35,9 +35,7 @@ public class BillRestController {
 
     private static final DateTimeFormatter FILE_DATE_FORMATTER = DateTimeFormatter.ofPattern("dd-MM-yyyy");
 
-    /**
-     * Получить список счетов с фильтрацией и пагинацией
-     */
+    
     @GetMapping
     public ResponseEntity<Page<Bill>> getBills(
             @RequestParam(defaultValue = "0") int page,
@@ -57,9 +55,7 @@ public class BillRestController {
         return ResponseEntity.ok(bills);
     }
 
-    /**
-     * Получить детали счета по ID
-     */
+    
     @GetMapping("/{id}")
     public ResponseEntity<Bill> getBillById(@PathVariable String id) {
         User user = getCurrentUser();
@@ -67,7 +63,7 @@ public class BillRestController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        // Проверяем, что счет принадлежит пользователю
+        
         boolean userHasBill = user.getBills() != null &&
                 user.getBills().stream().anyMatch(b -> b.getId().equals(id));
 
@@ -80,9 +76,7 @@ public class BillRestController {
                 .orElse(ResponseEntity.notFound().build());
     }
 
-    /**
-     * Экспорт счетов в Excel
-     */
+    
     @GetMapping("/export/excel")
     public ResponseEntity<byte[]> exportToExcel(
             @RequestParam(required = false) String billNumber,

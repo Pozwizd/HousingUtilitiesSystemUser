@@ -16,11 +16,7 @@ import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 import java.time.Instant;
 import java.util.Optional;
 
-/**
- * Слушатель событий WebSocket для отслеживания присутствия пользователей.
- * При подключении/отключении пользователя обновляет статус в БД и публикует
- * событие в Redis для уведомления других модулей (Chairman).
- */
+
 @Slf4j
 @Component
 @RequiredArgsConstructor
@@ -39,7 +35,7 @@ public class WebSocketPresenceEventListener {
             log.info("✅ USER CONNECTED: {}", login);
             String userId = updateStatus(login, true);
 
-            // Публикуем событие онлайн в Redis
+            
             if (userId != null) {
                 publishPresenceEvent(userId, login, true);
             }
@@ -56,7 +52,7 @@ public class WebSocketPresenceEventListener {
             log.info("❌ USER DISCONNECTED: {}", login);
             String userId = updateStatus(login, false);
 
-            // Публикуем событие офлайн в Redis
+            
             if (userId != null) {
                 publishPresenceEvent(userId, login, false);
             }
@@ -66,10 +62,10 @@ public class WebSocketPresenceEventListener {
     private String updateStatus(String login, boolean isOnline) {
         Instant now = Instant.now();
 
-        // Пробуем найти по email
+        
         Optional<User> userOpt = userRepository.findByEmail(login);
         if (userOpt.isEmpty()) {
-            // Пробуем найти по login
+            
             userOpt = userRepository.findByLogin(login);
         }
 
@@ -86,10 +82,7 @@ public class WebSocketPresenceEventListener {
         return null;
     }
 
-    /**
-     * Публикует событие изменения статуса присутствия в Redis.
-     * Другие модули (Chairman) получат это событие и обновят UI соответственно.
-     */
+    
     private void publishPresenceEvent(String userId, String login, boolean isOnline) {
         try {
             ChatEvent event = ChatEvent.builder()

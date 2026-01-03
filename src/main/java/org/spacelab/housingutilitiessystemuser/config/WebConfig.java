@@ -31,7 +31,7 @@ public class WebConfig implements WebMvcConfigurer {
     }
 
     @Value("${file.upload.dir}")
-    private String projectPath;
+    private String uploadDir;
 
     @Override
     public void addFormatters(FormatterRegistry registry) {
@@ -45,8 +45,10 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addResourceHandler("/**")
                 .addResourceLocations("classpath:static/");
 
+        
+        String resourceLocation = uploadDir.endsWith("/") ? "file:" + uploadDir : "file:" + uploadDir + "/";
         registry.addResourceHandler("/uploads/**")
-                .addResourceLocations("file:" + System.getProperty("user.dir") + "/uploads/");
+                .addResourceLocations(resourceLocation);
 
     }
 }

@@ -5,135 +5,39 @@
 <head>
     <title>Заявки</title>
     <th:block layout:fragment="page_css">
-        <style>
-            .requests-card {
-                background: #fff;
-                border-radius: 8px;
-                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-            }
-
-            .card-header-custom {
-                background: linear-gradient(135deg, #a8d5a2 0%, #8bc48a 100%);
-                color: #333;
-                padding: 15px 20px;
-                border-radius: 8px 8px 0 0;
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-            }
-
-            .requests-table {
-                width: 100%;
-                border-collapse: collapse;
-            }
-
-            .requests-table th,
-            .requests-table td {
-                padding: 12px 15px;
-                text-align: left;
-                border-bottom: 1px solid #eee;
-            }
-
-            .requests-table th {
-                background: #f8f9fa;
-                font-weight: 600;
-            }
-
-            .requests-table tbody tr:hover {
-                background: #f5f5f5;
-            }
-
-            .requests-table .subject-cell {
-                cursor: pointer;
-                color: #333;
-            }
-
-            .requests-table .subject-cell:hover {
-                color: #28a745;
-            }
-
-            .requests-table .date-cell {
-                color: #28a745;
-                white-space: nowrap;
-            }
-
-            .pagination {
-                display: flex;
-                justify-content: center;
-                gap: 5px;
-                padding: 20px;
-            }
-
-            .pagination a,
-            .pagination span {
-                padding: 8px 12px;
-                border: 1px solid #ddd;
-                color: #333;
-                text-decoration: none;
-                border-radius: 4px;
-            }
-
-            .pagination a:hover {
-                background: #f0f0f0;
-            }
-
-            .pagination .active {
-                background: #28a745;
-                color: white;
-                border-color: #28a745;
-            }
-
-            .checkbox-cell {
-                width: 40px;
-            }
-
-            .delete-selected-btn {
-                background: none;
-                border: none;
-                cursor: pointer;
-                font-size: 1.2rem;
-                color: #dc3545;
-                padding: 5px;
-            }
-
-            .delete-selected-btn:hover {
-                color: #c82333;
-            }
-        </style>
     </th:block>
 </head>
 
 <body>
     <div layout:fragment="content" class="container-xxl flex-grow-1 container-p-y">
-        <div class="requests-card">
-            <div class="card-header-custom">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between align-items-center">
                 <h5 class="mb-0">Отправленные сообщения</h5>
-                <a th:href="@{/requests/new}" class="btn btn-success btn-sm">Написать</a>
+                <a th:href="@{/requests/new}" class="btn btn-primary">
+                    <i class="icon-base ti tabler-plus me-1"></i>
+                    Написать
+                </a>
             </div>
-            <div class="table-responsive">
-                <table class="requests-table">
+            <div class="table-responsive text-nowrap">
+                <table class="table table-hover">
                     <thead>
                         <tr>
-                            <th class="checkbox-cell">
-                                <input type="checkbox" id="selectAll">
-                            </th>
-                            <th class="checkbox-cell">
-                                <button type="button" class="delete-selected-btn" id="deleteSelectedBtn"
-                                    title="Удалить выбранные">
-                                    <i class="icon-base ti tabler-trash"></i>
-                                </button>
-                            </th>
                             <th>Тема сообщения</th>
-                            <th style="width: 150px;">Дата</th>
+                            <th style="width: 180px;">Дата</th>
+                            <th style="width: 100px;">Действия</th>
                         </tr>
                     </thead>
-                    <tbody id="requestsTableBody">
+                    <tbody class="table-border-bottom-0" id="requestsTableBody">
                         <!-- Rows will be loaded via AJAX -->
                     </tbody>
                 </table>
             </div>
-            <div class="pagination" id="pagination">
-                <!-- Pagination will be loaded via AJAX -->
+            <div class="card-footer d-flex justify-content-center py-3">
+                <nav aria-label="Pagination">
+                    <ul class="pagination mb-0" id="pagination">
+                        <!-- Pagination will be loaded via AJAX -->
+                    </ul>
+                </nav>
             </div>
         </div>
     </div>
@@ -148,38 +52,6 @@
 
             $(document).ready(function () {
                 loadRequests(0);
-
-                // Select all checkbox
-                $('#selectAll').change(function () {
-                    $('input[name="requestCheck"]').prop('checked', this.checked);
-                });
-
-                // Delete selected
-                $('#deleteSelectedBtn').click(function () {
-                    const selected = $('input[name="requestCheck"]:checked').map(function () {
-                        return $(this).data('id');
-                    }).get();
-
-                    if (selected.length === 0) {
-                        alert('Выберите сообщения для удаления');
-                        return;
-                    }
-
-                    if (confirm('Удалить выбранные сообщения (' + selected.length + ')?')) {
-                        $.ajax({
-                            url: window.contextPath + '/api/requests/batch',
-                            type: 'DELETE',
-                            contentType: 'application/json',
-                            data: JSON.stringify(selected),
-                            success: function (response) {
-                                loadRequests(currentPage);
-                            },
-                            error: function (xhr, status, error) {
-                                console.error('Error deleting requests:', error);
-                            }
-                        });
-                    }
-                });
             });
 
             function loadRequests(page) {
@@ -203,7 +75,7 @@
                 tbody.empty();
 
                 if (!requests || requests.length === 0) {
-                    tbody.append('<tr><td colspan="4" class="text-center py-4">Нет сообщений</td></tr>');
+                    tbody.append('<tr><td colspan="3" class="text-center py-4"><i class="icon-base ti tabler-mood-empty icon-lg d-block mb-2"></i><span class="text-muted">Нет сообщений</span></td></tr>');
                     return;
                 }
 
@@ -214,12 +86,27 @@
 
                     const row = `
                         <tr>
-                            <td class="checkbox-cell">
-                                <input type="checkbox" name="requestCheck" data-id="${request.id}">
+                            <td>
+                                <a href="${window.contextPath}/requests/view?id=${request.id}" class="text-body fw-medium">
+                                    ${request.subject}
+                                </a>
                             </td>
-                            <td></td>
-                            <td class="subject-cell" onclick="viewRequest('${request.id}')">${request.subject}</td>
-                            <td class="date-cell">${formattedDate}</td>
+                            <td class="text-muted">${formattedDate}</td>
+                            <td>
+                                <div class="dropdown">
+                                    <button type="button" class="btn p-0 dropdown-toggle hide-arrow" data-bs-toggle="dropdown">
+                                        <i class="icon-base ti tabler-dots-vertical"></i>
+                                    </button>
+                                    <div class="dropdown-menu">
+                                        <a class="dropdown-item" href="${window.contextPath}/requests/view?id=${request.id}">
+                                            <i class="icon-base ti tabler-eye me-1"></i> Просмотреть
+                                        </a>
+                                        <a class="dropdown-item text-danger" href="javascript:void(0);" onclick="deleteRequest('${request.id}')">
+                                            <i class="icon-base ti tabler-trash me-1"></i> Удалить
+                                        </a>
+                                    </div>
+                                </div>
+                            </td>
                         </tr>
                     `;
                     tbody.append(row);
@@ -232,28 +119,75 @@
 
                 if (totalPages <= 1) return;
 
+                // First button
+                const firstDisabled = currentPage === 0 ? 'disabled' : '';
+                pagination.append(`
+                    <li class="page-item ${firstDisabled}">
+                        <a class="page-link" href="#" onclick="loadRequests(0); return false;">
+                            <i class="icon-base ti tabler-chevrons-left icon-sm"></i>
+                        </a>
+                    </li>
+                `);
+
                 // Previous
-                if (currentPage > 0) {
-                    pagination.append(`<a href="#" onclick="loadRequests(${currentPage - 1}); return false;">«</a>`);
-                }
+                const prevDisabled = currentPage === 0 ? 'disabled' : '';
+                pagination.append(`
+                    <li class="page-item ${prevDisabled}">
+                        <a class="page-link" href="#" onclick="loadRequests(${currentPage - 1}); return false;">
+                            <i class="icon-base ti tabler-chevron-left icon-sm"></i>
+                        </a>
+                    </li>
+                `);
 
                 // Page numbers
-                for (let i = 0; i < totalPages; i++) {
-                    if (i === currentPage) {
-                        pagination.append(`<span class="active">${i + 1}</span>`);
-                    } else {
-                        pagination.append(`<a href="#" onclick="loadRequests(${i}); return false;">${i + 1}</a>`);
-                    }
+                let startPage = Math.max(0, currentPage - 2);
+                let endPage = Math.min(totalPages - 1, currentPage + 2);
+
+                for (let i = startPage; i <= endPage; i++) {
+                    const activeClass = i === currentPage ? 'active' : '';
+                    pagination.append(`
+                        <li class="page-item ${activeClass}">
+                            <a class="page-link" href="#" onclick="loadRequests(${i}); return false;">${i + 1}</a>
+                        </li>
+                    `);
                 }
 
                 // Next
-                if (currentPage < totalPages - 1) {
-                    pagination.append(`<a href="#" onclick="loadRequests(${currentPage + 1}); return false;">»</a>`);
-                }
+                const nextDisabled = currentPage >= totalPages - 1 ? 'disabled' : '';
+                pagination.append(`
+                    <li class="page-item ${nextDisabled}">
+                        <a class="page-link" href="#" onclick="loadRequests(${currentPage + 1}); return false;">
+                            <i class="icon-base ti tabler-chevron-right icon-sm"></i>
+                        </a>
+                    </li>
+                `);
+
+                // Last button
+                const lastDisabled = currentPage >= totalPages - 1 ? 'disabled' : '';
+                pagination.append(`
+                    <li class="page-item ${lastDisabled}">
+                        <a class="page-link" href="#" onclick="loadRequests(${totalPages - 1}); return false;">
+                            <i class="icon-base ti tabler-chevrons-right icon-sm"></i>
+                        </a>
+                    </li>
+                `);
             }
 
-            function viewRequest(id) {
-                window.location.href = window.contextPath + '/requests/view?id=' + id;
+            function deleteRequest(id) {
+                showConfirmModal('Удаление сообщения', 'Удалить это сообщение?', function () {
+                    $.ajax({
+                        url: window.contextPath + '/api/requests/' + id,
+                        type: 'DELETE',
+                        success: function (response) {
+                            showAlert('Сообщение удалено', 'success');
+                            loadRequests(currentPage);
+                        },
+                        error: function (xhr, status, error) {
+                            console.error('Error deleting request:', error);
+                            showAlert('Ошибка удаления сообщения', 'error');
+                        }
+                    });
+                }, { confirmClass: 'btn-danger', confirmText: 'Удалить' });
             }
         </script>
     </th:block>

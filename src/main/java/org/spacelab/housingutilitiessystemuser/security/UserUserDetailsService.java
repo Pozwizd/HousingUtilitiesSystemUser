@@ -20,13 +20,7 @@ public class UserUserDetailsService implements UserDetailsService {
 
     private final UserRepository userRepository;
 
-    /**
-     * Загружает данные пользователя по login для аутентификации.
-     *
-     * @param login Login пользователя
-     * @return Объект UserDetails с данными пользователя
-     * @throws UsernameNotFoundException если пользователь не найден
-     */
+    
     @Override
     public UserDetails loadUserByUsername(String login) throws UsernameNotFoundException {
         User user = userRepository.findByEmail(login)
@@ -37,18 +31,13 @@ public class UserUserDetailsService implements UserDetailsService {
                 user.getLogin() != null ? user.getLogin() : user.getEmail(),
                 user.getPassword(),
                 user.isEnabled(),
-                true, // accountNonExpired
-                true, // credentialsNonExpired
-                true, // accountNonLocked
+                true, 
+                true, 
+                true, 
                 mapRolesToAuthorities(user.getRole()));
     }
 
-    /**
-     * Преобразует роль пользователя в формат GrantedAuthority.
-     *
-     * @param role Роль пользователя
-     * @return Коллекция прав доступа пользователя
-     */
+    
     private Collection<? extends GrantedAuthority> mapRolesToAuthorities(Role role) {
         return Collections.singletonList(new SimpleGrantedAuthority("ROLE_" + role.name()));
     }

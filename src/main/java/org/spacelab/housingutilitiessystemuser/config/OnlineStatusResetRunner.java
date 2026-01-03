@@ -7,11 +7,7 @@ import org.springframework.boot.ApplicationArguments;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.stereotype.Component;
 
-/**
- * Сбрасывает статус онлайн всех пользователей при запуске приложения.
- * Это гарантирует, что после перезапуска сервера не останется "застрявших"
- * online-статусов от предыдущих сессий.
- */
+
 @Component
 @RequiredArgsConstructor
 @Slf4j

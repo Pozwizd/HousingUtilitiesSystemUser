@@ -28,8 +28,8 @@ public class PasswordResetTokenService {
         User user = passwordResetToken.getUser();
         log.debug("updatePassword() - Found user with email: {}", user.getEmail());
 
-        // Получаем пользователя заново из репозитория, чтобы получить управляемую
-        // сущность
+        
+        
         String userId = user.getId();
         User managedUser = userRepository.findById(userId).orElseThrow(
                 () -> new RuntimeException("User not found with id: " + userId));
@@ -62,7 +62,7 @@ public class PasswordResetTokenService {
         log.debug("createAndSavePasswordResetToken() - Creating password reset token for user: {}", user.getEmail());
         String token = UUID.randomUUID().toString();
 
-        // Создаем новый токен
+        
         PasswordResetToken passwordResetToken = new PasswordResetToken(token, user);
         log.debug("createAndSavePasswordResetToken() - Creating new token: {} with expiration: {}", token,
                 passwordResetToken.getExpirationDate());
@@ -73,7 +73,7 @@ public class PasswordResetTokenService {
                 "createAndSavePasswordResetToken() - Saved token to DB - ID: {}, token: {}, expiration after save: {}",
                 savedToken.getId(), savedToken.getToken(), savedToken.getExpirationDate());
 
-        // Проверяем, что токен действительно сохранился
+        
         passwordResetTokenRepository.findByToken(token).ifPresentOrElse(
                 found -> log.debug(
                         "createAndSavePasswordResetToken() - Verification: Token found in DB with ID: {}, token field: {}",

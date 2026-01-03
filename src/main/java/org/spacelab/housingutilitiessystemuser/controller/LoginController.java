@@ -62,7 +62,7 @@ public class LoginController {
         log.debug("register() - Registration attempt for email: {}", email);
 
         try {
-            // Проверяем, не существует ли уже пользователь с таким email
+            
             Optional<User> existingUser = userService.findByEmail(email);
             if (existingUser.isPresent()) {
                 log.warn("register() - Email already exists: {}", email);
@@ -70,11 +70,11 @@ public class LoginController {
                 return "auth/auth-register-cover";
             }
 
-            // Создаем нового пользователя
+            
             User user = userService.createUser(email, password, firstName, lastName);
             log.info("register() - Successfully registered new user: {}", email);
 
-            // Автоматически входим в систему после регистрации
+            
             try {
                 UsernamePasswordAuthenticationToken authToken = new UsernamePasswordAuthenticationToken(email,
                         password);

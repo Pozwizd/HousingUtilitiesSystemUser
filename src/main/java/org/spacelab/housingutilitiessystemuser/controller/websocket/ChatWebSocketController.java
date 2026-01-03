@@ -18,10 +18,7 @@ import org.springframework.stereotype.Controller;
 
 import java.security.Principal;
 
-/**
- * WebSocket контроллер для STOMP сообщений чата.
- * Обрабатывает отправку сообщений через WebSocket и рассылает их подписчикам.
- */
+
 @Controller
 @RequiredArgsConstructor
 @Slf4j
@@ -31,16 +28,7 @@ public class ChatWebSocketController {
     private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
 
-    /**
-     * Обрабатывает отправку сообщения в диалог через WebSocket.
-     * Клиент отправляет на: /app/chat/{conversationId}/sendMessage
-     * Ответ публикуется в: /topic/chat/{conversationId}
-     *
-     * @param conversationId ID диалога
-     * @param request        тело сообщения
-     * @param principal      информация о текущем пользователе
-     * @return ChatMessageResponse для всех подписчиков топика
-     */
+    
     @MessageMapping("/chat/{conversationId}/sendMessage")
     @SendTo("/topic/chat/{conversationId}")
     public ChatMessageResponse sendMessage(
@@ -51,7 +39,7 @@ public class ChatWebSocketController {
         log.info("📨 WebSocket message received for conversation {}: {}",
                 conversationId, request.getContent());
 
-        // Получить User по Principal (WebSocket не имеет SecurityContext)
+        
         String login = principal != null ? principal.getName() : null;
         if (login == null) {
             log.error("🚫 WebSocket: Principal is null");
@@ -65,7 +53,7 @@ public class ChatWebSocketController {
 
         log.info("👤 Sender identified: {}", sender.getEmail());
 
-        // Сохранить и отправить сообщение (включает проверку офлайн-статуса получателя)
+        
         ChatMessageResponse response = chatService.sendMessage(
                 conversationId,
                 request.getContent(),

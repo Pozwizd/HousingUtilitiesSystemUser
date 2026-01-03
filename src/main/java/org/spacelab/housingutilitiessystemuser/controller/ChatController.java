@@ -17,7 +17,7 @@ public class ChatController {
 
     @GetMapping({ "/chat", "/chat/" })
     public ModelAndView chatPage() {
-        // Get current user ID for frontend isOwn calculation
+        
         String currentUserId = getCurrentUserId();
 
         return new ModelAndView("chat/chat")

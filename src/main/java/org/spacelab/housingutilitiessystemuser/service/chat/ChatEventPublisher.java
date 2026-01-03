@@ -6,11 +6,7 @@ import org.spacelab.housingutilitiessystemuser.models.chat.event.ChatEvent;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
-/**
- * Сервис для публикации событий чата в Redis Pub/Sub каналы.
- * Позволяет модулю User отправлять события (сообщения, статус онлайн)
- * другим модулям (Chairman) через Redis.
- */
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -21,13 +17,7 @@ public class ChatEventPublisher {
 
     private final RedisTemplate<String, Object> redisTemplate;
 
-    /**
-     * Публикует событие о новом сообщении в Redis канал.
-     * Используется когда User отправляет сообщение Chairman'у или другому
-     * пользователю.
-     *
-     * @param event событие чата с информацией о сообщении
-     */
+    
     public void publishMessageEvent(ChatEvent event) {
         try {
             log.debug("Publishing message event to Redis: conversationId={}, targetUserId={}",
@@ -40,12 +30,7 @@ public class ChatEventPublisher {
         }
     }
 
-    /**
-     * Публикует событие о изменении статуса присутствия в Redis канал.
-     * Используется когда пользователь подключается/отключается от WebSocket.
-     *
-     * @param event событие с информацией о статусе онлайн/офлайн
-     */
+    
     public void publishPresenceEvent(ChatEvent event) {
         try {
             log.debug("Publishing presence event to Redis: userId={}, isOnline={}",

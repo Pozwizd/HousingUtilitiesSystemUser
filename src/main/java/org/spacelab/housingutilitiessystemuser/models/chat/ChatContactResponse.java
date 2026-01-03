@@ -14,5 +14,5 @@ public class ChatContactResponse {
     private String name;
     private String avatar;
     private boolean isOnline;
-    private String participantType; // "CHAIRMAN" или "USER"
+    private String participantType; 
 }

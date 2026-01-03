@@ -25,9 +25,7 @@ public class FeedbackService {
 
     private final FeedbackRequestRepository feedbackRequestRepository;
 
-    /**
-     * Получить страницу заявок для пользователя
-     */
+    
     public Page<FeedbackRequestResponse> getRequestsForUser(String userId, int page, int size) {
         Pageable pageable = PageRequest.of(page, size);
         Page<FeedbackRequest> feedbackPage = feedbackRequestRepository.findByUserIdOrderByCreatedAtDesc(userId,
@@ -40,18 +38,14 @@ public class FeedbackService {
         return new PageImpl<>(responses, pageable, feedbackPage.getTotalElements());
     }
 
-    /**
-     * Получить заявку по ID (проверка принадлежности пользователю)
-     */
+    
     public Optional<FeedbackRequestResponse> getRequestById(String requestId, String userId) {
         return feedbackRequestRepository.findById(requestId)
                 .filter(req -> userId.equals(req.getUserId()))
                 .map(this::toResponse);
     }
 
-    /**
-     * Создать новую заявку
-     */
+    
     public FeedbackRequestResponse createRequest(FeedbackRequestCreate request, User user) {
         FeedbackRequest feedbackRequest = FeedbackRequest.builder()
                 .subject(request.getSubject())
@@ -65,9 +59,7 @@ public class FeedbackService {
         return toResponse(saved);
     }
 
-    /**
-     * Удалить заявку (проверка принадлежности пользователю)
-     */
+    
     public boolean deleteRequest(String requestId, String userId) {
         Optional<FeedbackRequest> request = feedbackRequestRepository.findById(requestId);
         if (request.isPresent() && userId.equals(request.get().getUserId())) {
@@ -77,9 +69,7 @@ public class FeedbackService {
         return false;
     }
 
-    /**
-     * Удалить несколько заявок
-     */
+    
     public int deleteRequests(List<String> requestIds, String userId) {
         int deleted = 0;
         for (String id : requestIds) {

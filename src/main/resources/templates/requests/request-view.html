@@ -5,65 +5,35 @@
 <head>
     <title>Просмотр сообщения</title>
     <th:block layout:fragment="page_css">
-        <style>
-            .request-view-card {
-                background: #fff;
-                border-radius: 8px;
-                padding: 30px;
-                box-shadow: 0 2px 10px rgba(0, 0, 0, 0.05);
-            }
-
-            .request-subject {
-                font-size: 1.5rem;
-                font-weight: 600;
-                color: #333;
-                margin-bottom: 10px;
-            }
-
-            .request-date {
-                color: #28a745;
-                font-size: 0.9rem;
-                margin-bottom: 20px;
-                text-align: right;
-            }
-
-            .request-message {
-                color: #333;
-                line-height: 1.6;
-                margin-bottom: 30px;
-                padding: 20px;
-                background: #f8f9fa;
-                border-radius: 8px;
-            }
-
-            .btn-container {
-                display: flex;
-                justify-content: flex-end;
-                gap: 10px;
-            }
-        </style>
     </th:block>
 </head>
 
 <body>
     <div layout:fragment="content" class="container-xxl flex-grow-1 container-p-y">
-        <div class="request-view-card">
-            <div class="d-flex justify-content-between align-items-start">
-                <h4 class="request-subject" id="requestSubject">Загрузка...</h4>
-                <div class="request-date" id="requestDate"></div>
-            </div>
+        <div class="row">
+            <div class="col-12">
+                <div class="card">
+                    <div class="card-header d-flex justify-content-between align-items-center">
+                        <h5 class="mb-0" id="requestSubject">Загрузка...</h5>
+                        <span class="text-muted" id="requestDate"></span>
+                    </div>
+                    <div class="card-body">
+                        <div class="p-4 bg-lighter rounded mb-4" id="requestMessage">
+                            Загрузка...
+                        </div>
 
-            <div class="request-message" id="requestMessage">
-                Загрузка...
-            </div>
-
-            <div class="btn-container">
-                <button type="button" class="btn btn-outline-secondary" onclick="window.history.back()">
-                    <i class="icon-base ti tabler-arrow-left me-1"></i> Назад
-                </button>
-                <button type="button" class="btn btn-outline-danger" id="deleteBtn">
-                    <i class="icon-base ti tabler-trash me-1"></i> Удалить
-                </button>
+                        <div class="d-flex justify-content-end gap-3">
+                            <a th:href="@{/requests/}" class="btn btn-label-secondary">
+                                <i class="icon-base ti tabler-arrow-left me-1"></i>
+                                Назад
+                            </a>
+                            <button type="button" class="btn btn-label-danger" id="deleteBtn">
+                                <i class="icon-base ti tabler-trash me-1"></i>
+                                Удалить
+                            </button>
+                        </div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>
@@ -81,7 +51,7 @@
                 requestId = urlParams.get('id');
 
                 if (!requestId) {
-                    alert('ID сообщения не указан');
+                    showAlert('ID сообщения не указан', 'warning');
                     window.location.href = window.contextPath + '/requests/';
                     return;
                 }
@@ -89,20 +59,20 @@
                 loadRequest(requestId);
 
                 $('#deleteBtn').click(function () {
-                    if (confirm('Удалить это сообщение?')) {
+                    showConfirmModal('Удаление сообщения', 'Удалить это сообщение?', function () {
                         $.ajax({
                             url: window.contextPath + '/api/requests/' + requestId,
                             type: 'DELETE',
                             success: function (response) {
-                                alert('Сообщение удалено');
+                                showAlert('Сообщение удалено', 'success');
                                 window.location.href = window.contextPath + '/requests/';
                             },
                             error: function (xhr, status, error) {
                                 console.error('Error deleting request:', error);
-                                alert('Ошибка удаления сообщения');
+                                showAlert('Ошибка удаления сообщения', 'error');
                             }
                         });
-                    }
+                    }, { confirmClass: 'btn-danger', confirmText: 'Удалить' });
                 });
             });
 
@@ -121,7 +91,7 @@
                     },
                     error: function (xhr, status, error) {
                         console.error('Error loading request:', error);
-                        alert('Ошибка загрузки сообщения');
+                        showAlert('Ошибка загрузки сообщения', 'error');
                         window.location.href = window.contextPath + '/requests/';
                     }
                 });

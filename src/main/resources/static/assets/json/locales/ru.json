@@ -24,7 +24,9 @@
     "houses": "Дома",
     "chairmen": "Председатели",
     "profile": "Профиль",
-    "dashboard": "Панель управления"
+    "dashboard": "Панель управления",
+    "bills": "Счета",
+    "requests": "Заявки"
   },
   "common": {
     "add": "Добавить",
@@ -420,5 +422,33 @@
   "errors": {
     "asyncOperationFailed": "Ошибка асинхронной операции",
     "internalServerError": "Внутренняя ошибка сервера"
+  },
+  "contactsPage": {
+    "title": "Редактирование страницы \"Контакты\"",
+    "addSection": "Добавить секцию",
+    "save": "Сохранить",
+    "sectionTitle": "Заголовок",
+    "sectionTitlePlaceholder": "Название секции",
+    "content": "Содержание",
+    "bold": "Полужирный",
+    "italic": "Курсив",
+    "underline": "Подчёркнутый",
+    "addContact": "Добавить контакт",
+    "fullName": "ФИО",
+    "position": "Должность",
+    "description": "Описание",
+    "uploadPhoto": "Загрузить фото",
+    "deleteSection": "Удаление секции",
+    "deleteSectionConfirm": "Удалить секцию со всеми контактами?",
+    "sectionDeleted": "Секция удалена",
+    "deleteSectionError": "Ошибка удаления секции",
+    "savedSuccess": "Сохранено успешно!",
+    "saveSectionError": "Ошибка сохранения секции",
+    "contactTypes": {
+      "chairman": "Председатель",
+      "employee": "Сотрудник"
+    },
+    "managementAndAdministration": "Руководство и администрация",
+    "image": "Фото"
   }
 }

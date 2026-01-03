@@ -24,7 +24,9 @@
     "houses": "Houses",
     "chairmen": "Chairmen",
     "profile": "Profile",
-    "dashboard": "Dashboard"
+    "dashboard": "Dashboard",
+    "bills": "Bills",
+    "requests": "Requests"
   },
   "common": {
     "add": "Add",
@@ -420,5 +422,33 @@
   "errors": {
     "asyncOperationFailed": "Async operation failed",
     "internalServerError": "Internal server error"
+  },
+  "contactsPage": {
+    "title": "Edit Contacts Page",
+    "addSection": "Add Section",
+    "save": "Save",
+    "sectionTitle": "Title",
+    "sectionTitlePlaceholder": "Section name",
+    "content": "Content",
+    "bold": "Bold",
+    "italic": "Italic",
+    "underline": "Underline",
+    "addContact": "Add Contact",
+    "fullName": "Full Name",
+    "position": "Position",
+    "description": "Description",
+    "uploadPhoto": "Upload Photo",
+    "deleteSection": "Delete Section",
+    "deleteSectionConfirm": "Delete section with all contacts?",
+    "sectionDeleted": "Section deleted",
+    "deleteSectionError": "Error deleting section",
+    "savedSuccess": "Saved successfully!",
+    "saveSectionError": "Error saving section",
+    "contactTypes": {
+      "chairman": "Chairman",
+      "employee": "Employee"
+    },
+    "managementAndAdministration": "Management and Administration",
+    "image": "Photo"
   }
 }

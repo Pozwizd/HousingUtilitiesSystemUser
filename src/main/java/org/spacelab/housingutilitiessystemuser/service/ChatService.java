@@ -6,6 +6,7 @@ import org.spacelab.housingutilitiessystemuser.entity.Chairman;
 import org.spacelab.housingutilitiessystemuser.entity.User;
 import org.spacelab.housingutilitiessystemuser.entity.chat.ChatMessage;
 import org.spacelab.housingutilitiessystemuser.entity.chat.Conversation;
+import org.spacelab.housingutilitiessystemuser.entity.location.Status;
 import org.spacelab.housingutilitiessystemuser.exception.OperationException;
 import org.spacelab.housingutilitiessystemuser.models.chat.ChatContactResponse;
 import org.spacelab.housingutilitiessystemuser.models.chat.ChatConversationResponse;
@@ -27,11 +28,7 @@ import java.time.Instant;
 import java.util.*;
 import java.util.stream.Collectors;
 
-/**
- * Сервис чата для User модуля.
- * Использует новую схему: участники хранятся в User/Chairman.conversations,
- * информация об участниках определяется через ChatMessage.senderId/senderType.
- */
+
 @Service
 @RequiredArgsConstructor
 @Slf4j
@@ -43,9 +40,7 @@ public class ChatService {
         private final ChairmanRepository chairmanRepository;
         private final ChatEventPublisher chatEventPublisher;
 
-        /**
-         * Получить текущего аутентифицированного User.
-         */
+        
         public User getCurrentUser() {
                 Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
                 if (authentication == null || !authentication.isAuthenticated()) {
@@ -59,25 +54,23 @@ public class ChatService {
                                                 "Пользователь " + login + " не найден", HttpStatus.UNAUTHORIZED));
         }
 
-        /**
-         * Получить сайдбар чата.
-         */
+        
         public ChatSidebarResponse getChatSidebar() {
                 User user = getCurrentUser();
                 log.debug("Building chat sidebar for user: {}", user.getId());
 
-                // 1. Получить все диалоги пользователя из его сущности
+                
                 Set<Conversation> conversations = user.getConversations();
                 if (conversations == null) {
                         conversations = new HashSet<>();
                 }
                 log.debug("Found {} conversations for user", conversations.size());
 
-                // 2. Преобразовать диалоги в DTO (участники определяются через сообщения)
+                
                 List<ChatConversationResponse> conversationResponses = conversations.stream()
                                 .map(conv -> toConversationResponse(conv, user.getId()))
                                 .sorted((c1, c2) -> {
-                                        // Сортировка по времени последнего сообщения (новые первыми)
+                                        
                                         String t1 = c1.getLastMessageTime();
                                         String t2 = c2.getLastMessageTime();
                                         if (t1 == null || t1.isEmpty())
@@ -88,7 +81,7 @@ public class ChatService {
                                 })
                                 .collect(Collectors.toList());
 
-                // 3. Собрать ID участников из диалогов (для фильтрации контактов)
+                
                 Set<String> participantsInConversations = new HashSet<>();
                 for (Conversation conv : conversations) {
                         String otherId = getOtherParticipantId(conv, user.getId());
@@ -97,7 +90,7 @@ public class ChatService {
                         }
                 }
 
-                // 4. Получить Chairman дома пользователя (если нет диалога с ним)
+                
                 ChatContactResponse chairman = null;
                 if (user.getHouse() != null) {
                         chairman = chairmanRepository.findByHouseId(user.getHouse().getId())
@@ -112,12 +105,12 @@ public class ChatService {
                                         .orElse(null);
                 }
 
-                // 5. Получить других жителей дома (без тех кто уже в диалогах)
+                
                 List<ChatContactResponse> contacts = new ArrayList<>();
                 if (user.getHouse() != null) {
                         contacts = userRepository.findByHouse(user.getHouse()).stream()
                                         .filter(u -> !u.getId().equals(user.getId()))
-                                        .filter(u -> "ACTIVE".equals(u.getStatus())) // Только активные пользователи
+                                        .filter(u -> Status.ACTIVE.equals(u.getStatus())) 
                                         .filter(u -> !participantsInConversations.contains(u.getId()))
                                         .map(u -> ChatContactResponse.builder()
                                                         .id(u.getId())
@@ -136,25 +129,23 @@ public class ChatService {
                                 .build();
         }
 
-        /**
-         * Отправить сообщение в диалог.
-         */
+        
         public ChatMessageResponse sendMessage(String conversationId, String content, User sender) {
                 log.debug("Sending message to conversation {}: {}", conversationId, content);
 
-                // 1. Найти диалог
+                
                 Conversation conversation = conversationRepository.findById(conversationId)
                                 .orElseThrow(() -> new OperationException("отправке сообщения",
                                                 "Диалог не найден: " + conversationId, HttpStatus.NOT_FOUND));
 
-                // 2. Проверить что User участвует в диалоге (диалог есть в его conversations)
+                
                 if (sender.getConversations() == null ||
                                 !sender.getConversations().stream().anyMatch(c -> c.getId().equals(conversationId))) {
                         throw new OperationException("отправке сообщения",
                                         "Нет доступа к диалогу", HttpStatus.FORBIDDEN);
                 }
 
-                // 3. Создать и сохранить сообщение
+                
                 ChatMessage message = ChatMessage.builder()
                                 .conversation(conversation)
                                 .content(content)
@@ -166,11 +157,11 @@ public class ChatService {
                 ChatMessage savedMessage = chatMessageRepository.save(message);
                 log.info("✅ Message saved: {}", savedMessage.getId());
 
-                // 4. Обновить время последнего сообщения в диалоге
+                
                 conversation.setUpdatedAt(Instant.now());
                 conversationRepository.save(conversation);
 
-                // 5. Найти получателя через сообщения и отправить событие
+                
                 String recipientId = getOtherParticipantId(conversation, sender.getId());
                 String recipientType = getOtherParticipantType(conversation, sender.getId());
 
@@ -197,16 +188,11 @@ public class ChatService {
                 return toMessageResponse(savedMessage, sender.getId());
         }
 
-        /**
-         * Создать или получить существующий диалог с участником.
-         * 
-         * @param targetId   ID целевого участника (Chairman или User)
-         * @param targetType "CHAIRMAN" или "USER"
-         */
+        
         public Conversation getOrCreateConversation(String targetId, String targetType) {
                 User currentUser = getCurrentUser();
 
-                // Проверить существует ли диалог с этим участником
+                
                 Set<Conversation> myConversations = currentUser.getConversations();
                 if (myConversations != null) {
                         for (Conversation conv : myConversations) {
@@ -218,7 +204,7 @@ public class ChatService {
                         }
                 }
 
-                // Создать новый диалог
+                
                 log.info("Creating new conversation between user {} and {} {}",
                                 currentUser.getId(), targetType, targetId);
 
@@ -228,14 +214,14 @@ public class ChatService {
                                 .build();
                 Conversation savedConversation = conversationRepository.save(newConversation);
 
-                // Добавить диалог текущему пользователю
+                
                 if (currentUser.getConversations() == null) {
                         currentUser.setConversations(new HashSet<>());
                 }
                 currentUser.getConversations().add(savedConversation);
                 userRepository.save(currentUser);
 
-                // Добавить диалог целевому участнику
+                
                 if ("CHAIRMAN".equals(targetType)) {
                         Chairman target = chairmanRepository.findById(targetId)
                                         .orElseThrow(() -> new OperationException("создании диалога",
@@ -256,7 +242,7 @@ public class ChatService {
                         userRepository.save(target);
                 }
 
-                // Создать первое системное сообщение для определения участников
+                
                 ChatMessage initMessage = ChatMessage.builder()
                                 .conversation(savedConversation)
                                 .content("")
@@ -269,40 +255,36 @@ public class ChatService {
                 return savedConversation;
         }
 
-        /**
-         * Получить сообщения диалога с пагинацией.
-         */
+        
         public List<ChatMessageResponse> getConversationMessages(String conversationId, int limit) {
                 log.info("📥 Loading messages for conversation: {}, limit: {}", conversationId, limit);
 
                 User user = getCurrentUser();
 
-                // Проверить доступ к диалогу
+                
                 if (user.getConversations() == null ||
                                 !user.getConversations().stream().anyMatch(c -> c.getId().equals(conversationId))) {
                         throw new OperationException("загрузке сообщений",
                                         "Нет доступа к диалогу", HttpStatus.FORBIDDEN);
                 }
 
-                // Загрузить сообщения
+                
                 List<ChatMessage> messages = chatMessageRepository.findByConversationId(
                                 conversationId, PageRequest.of(0, limit));
 
                 log.info("📨 Found {} messages for conversation {}", messages.size(), conversationId);
 
-                // Развернуть список чтобы старые были первыми
+                
                 Collections.reverse(messages);
 
-                // Фильтровать пустые системные сообщения
+                
                 return messages.stream()
                                 .filter(msg -> msg.getContent() != null && !msg.getContent().isEmpty())
                                 .map(msg -> toMessageResponse(msg, user.getId()))
                                 .collect(Collectors.toList());
         }
 
-        /**
-         * Получить информацию о диалоге.
-         */
+        
         public ChatConversationResponse getConversationInfo(String conversationId) {
                 User user = getCurrentUser();
 
@@ -310,7 +292,7 @@ public class ChatService {
                                 .orElseThrow(() -> new OperationException("получении диалога",
                                                 "Диалог не найден: " + conversationId, HttpStatus.NOT_FOUND));
 
-                // Проверить доступ
+                
                 if (user.getConversations() == null ||
                                 !user.getConversations().stream().anyMatch(c -> c.getId().equals(conversationId))) {
                         throw new OperationException("получении диалога",
@@ -320,11 +302,9 @@ public class ChatService {
                 return toConversationResponse(conversation, user.getId());
         }
 
-        // === Helper методы ===
+        
 
-        /**
-         * Получить ID другого участника диалога через сообщения.
-         */
+        
         private String getOtherParticipantId(Conversation conversation, String currentUserId) {
                 List<ChatMessage> messages = chatMessageRepository.findLatestByConversationId(conversation.getId());
                 return messages.stream()
@@ -334,9 +314,7 @@ public class ChatService {
                                 .orElse(null);
         }
 
-        /**
-         * Получить тип другого участника диалога через сообщения.
-         */
+        
         private String getOtherParticipantType(Conversation conversation, String currentUserId) {
                 List<ChatMessage> messages = chatMessageRepository.findLatestByConversationId(conversation.getId());
                 return messages.stream()
@@ -346,14 +324,12 @@ public class ChatService {
                                 .orElse(null);
         }
 
-        /**
-         * Преобразовать Conversation в DTO.
-         */
+        
         private ChatConversationResponse toConversationResponse(Conversation conversation, String currentUserId) {
                 List<ChatMessage> lastMessages = chatMessageRepository.findLatestByConversationId(conversation.getId());
                 ChatMessage lastMessage = lastMessages.isEmpty() ? null : lastMessages.get(0);
 
-                // Найти другого участника
+                
                 String otherId = getOtherParticipantId(conversation, currentUserId);
                 String otherType = getOtherParticipantType(conversation, currentUserId);
 
@@ -390,9 +366,7 @@ public class ChatService {
                                 .build();
         }
 
-        /**
-         * Преобразовать ChatMessage в DTO.
-         */
+        
         private ChatMessageResponse toMessageResponse(ChatMessage message, String currentUserId) {
                 String senderName;
                 String senderAvatar;
@@ -422,9 +396,7 @@ public class ChatService {
                                 .build();
         }
 
-        /**
-         * Построить ChatEvent для Chairman.
-         */
+        
         private ChatEvent buildChatEventForChairman(ChatMessage message, Chairman recipient, User sender) {
                 return ChatEvent.builder()
                                 .eventType("MESSAGE_SENT")
@@ -442,9 +414,7 @@ public class ChatService {
                                 .build();
         }
 
-        /**
-         * Построить ChatEvent для User.
-         */
+        
         private ChatEvent buildChatEventForUser(ChatMessage message, User recipient, User sender) {
                 return ChatEvent.builder()
                                 .eventType("MESSAGE_SENT")

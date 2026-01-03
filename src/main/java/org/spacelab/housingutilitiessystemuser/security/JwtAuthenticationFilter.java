@@ -61,7 +61,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
         DispatcherType dispatcherType = request.getDispatcherType();
 
-        // ASYNC dispatch - восстанавливаем из атрибутов
+        
         if (dispatcherType == DispatcherType.ASYNC) {
             SecurityContext savedContext = (SecurityContext) request.getAttribute(SECURITY_CONTEXT_ATTR);
             if (savedContext != null) {
@@ -72,13 +72,13 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             return;
         }
 
-        // Всегда очищаем SecurityContext в начале REQUEST
+        
         SecurityContextHolder.clearContext();
 
         String accessToken = extractToken(request);
 
-        // ✅ НОВАЯ ЛОГИКА: Если access-token нет, но есть refresh-token - создаем новый
-        // access-token
+        
+        
         if (accessToken == null) {
             log.debug("Access token не найден, проверяем refresh token");
 
@@ -86,15 +86,15 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
             if (refreshed) {
                 log.info("✅ Access token успешно создан из refresh token");
-                // После создания нового access-token продолжаем выполнение
-                // SecurityContext уже установлен в tryCreateAccessTokenFromRefresh
+                
+                
             } else {
                 log.debug("❌ Refresh token отсутствует или невалиден - пользователь НЕаутентифицирован");
                 filterChain.doFilter(request, response);
                 return;
             }
         } else {
-            // Access token присутствует - валидируем его
+            
             try {
                 var username = jwtService.extractUserName(accessToken);
 
@@ -111,12 +111,12 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 }
             } catch (Exception e) {
                 log.error("❌ Ошибка при обработке access token: {}", e.getMessage());
-                // Пробуем создать новый из refresh
+                
                 tryCreateAccessTokenFromRefresh(request, response);
             }
         }
 
-        // Сохраняем SecurityContext для ASYNC dispatch
+        
         SecurityContext currentContext = SecurityContextHolder.getContext();
         if (currentContext != null && currentContext.getAuthentication() != null) {
             request.setAttribute(SECURITY_CONTEXT_ATTR, currentContext);
@@ -125,12 +125,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         filterChain.doFilter(request, response);
     }
 
-    /**
-     * Попытка создать новый access token из refresh token
-     *
-     * @return true если access token успешно создан, false если refresh token
-     *         отсутствует/невалиден
-     */
+    
     private boolean tryCreateAccessTokenFromRefresh(HttpServletRequest request, HttpServletResponse response) {
         Optional<String> refreshToken = getCookieValue(request, REFRESH_TOKEN_COOKIE);
 
@@ -150,14 +145,14 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
             UserDetails userDetails = userDetailsService.loadUserByUsername(username);
 
             if (jwtService.isTokenValid(refreshToken.get(), userDetails)) {
-                // Создаем новый access token
+                
                 String newAccessToken = jwtService.generateToken(userDetails);
 
-                // Отправляем новый access token в cookie
+                
                 Cookie accessCookie = createAccessTokenCookie(newAccessToken);
                 response.addCookie(accessCookie);
 
-                // Аутентифицируем пользователя
+                
                 authenticateUser(userDetails, request);
 
                 log.info("✅ Новый access token создан для пользователя: {}", username);
@@ -172,9 +167,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
     }
 
-    /**
-     * Обновление access token когда текущий невалиден
-     */
+    
     private void tryRefreshAccessToken(HttpServletRequest request, HttpServletResponse response,
             UserDetails userDetails) {
         Optional<String> refreshToken = getCookieValue(request, REFRESH_TOKEN_COOKIE);
@@ -209,21 +202,21 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
     private Cookie createAccessTokenCookie(String token) {
         Cookie cookie = new Cookie(ACCESS_TOKEN_COOKIE, token);
         cookie.setHttpOnly(true);
-        cookie.setSecure(false); // В продакшене установите true с HTTPS!
+        cookie.setSecure(false); 
         cookie.setPath("/");
-        cookie.setMaxAge(15 * 60); // 15 минут
+        cookie.setMaxAge(15 * 60); 
         return cookie;
     }
 
     private String extractToken(HttpServletRequest request) {
-        // Сначала проверяем Authorization header
+        
         var authHeader = request.getHeader(HEADER_NAME);
 
         if (StringUtils.hasText(authHeader) && authHeader.startsWith(BEARER_PREFIX)) {
             return authHeader.substring(BEARER_PREFIX.length());
         }
 
-        // Затем проверяем cookie
+        
         Optional<String> tokenFromCookie = getCookieValue(request, ACCESS_TOKEN_COOKIE);
         return tokenFromCookie.orElse(null);
     }

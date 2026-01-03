@@ -14,20 +14,14 @@ import org.springframework.data.redis.listener.adapter.MessageListenerAdapter;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
 
-/**
- * Конфигурация Redis для кеширования и Pub/Sub обмена сообщениями между
- * модулями.
- */
+
 @Configuration
 public class RedisConfig {
 
     private static final String CHAT_EVENTS_CHANNEL = "chat_events";
     private static final String PRESENCE_EVENTS_CHANNEL = "presence_events";
 
-    /**
-     * ObjectMapper с поддержкой Java 8 date/time типов (Instant, LocalDateTime и
-     * т.д.)
-     */
+    
     @Bean
     public ObjectMapper redisObjectMapper() {
         ObjectMapper objectMapper = new ObjectMapper();
@@ -42,13 +36,13 @@ public class RedisConfig {
         RedisTemplate<String, Object> template = new RedisTemplate<>();
         template.setConnectionFactory(connectionFactory);
 
-        // Используем StringRedisSerializer для ключей
+        
         StringRedisSerializer stringSerializer = new StringRedisSerializer();
         template.setKeySerializer(stringSerializer);
         template.setHashKeySerializer(stringSerializer);
 
-        // Используем GenericJackson2JsonRedisSerializer с настроенным ObjectMapper для
-        // значений
+        
+        
         GenericJackson2JsonRedisSerializer jsonSerializer = new GenericJackson2JsonRedisSerializer(redisObjectMapper);
         template.setValueSerializer(jsonSerializer);
         template.setHashValueSerializer(jsonSerializer);
@@ -57,11 +51,7 @@ public class RedisConfig {
         return template;
     }
 
-    /**
-     * Контейнер для прослушивания Redis Pub/Sub каналов.
-     * Подписывается на каналы chat_events и presence_events для получения
-     * событий от других модулей (Chairman).
-     */
+    
     @Bean
     public RedisMessageListenerContainer redisMessageListenerContainer(
             RedisConnectionFactory connectionFactory,
@@ -70,13 +60,13 @@ public class RedisConfig {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connectionFactory);
 
-        // Подписка на канал событий сообщений
+        
         MessageListenerAdapter messageAdapter = new MessageListenerAdapter(chatEventSubscriber, "handleMessage");
         messageAdapter.setSerializer(new StringRedisSerializer());
         messageAdapter.afterPropertiesSet();
         container.addMessageListener(messageAdapter, new ChannelTopic(CHAT_EVENTS_CHANNEL));
 
-        // Подписка на канал событий присутствия (онлайн/офлайн)
+        
         MessageListenerAdapter presenceAdapter = new MessageListenerAdapter(chatEventSubscriber, "handlePresence");
         presenceAdapter.setSerializer(new StringRedisSerializer());
         presenceAdapter.afterPropertiesSet();

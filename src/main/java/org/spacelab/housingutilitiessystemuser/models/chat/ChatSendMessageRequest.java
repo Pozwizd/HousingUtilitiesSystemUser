@@ -6,10 +6,7 @@ import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
-/**
- * DTO для отправки сообщения.
- * Простая структура - только текстовое содержимое.
- */
+
 @Data
 @Builder
 @NoArgsConstructor

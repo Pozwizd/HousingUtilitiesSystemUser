@@ -34,6 +34,12 @@
                     <div data-i18n="pages.requests">Заявки</div>
                 </a>
             </li>
+            <li class="menu-item" th:classappend="${pageActive == 'contacts' ? 'active' : ''}">
+                <a th:href="@{/contacts/}" class="menu-link">
+                    <i class="menu-icon icon-base ti tabler-address-book"></i>
+                    <div data-i18n="pages.contacts">Контакты</div>
+                </a>
+            </li>
         </ul>
     </div>
 </aside>

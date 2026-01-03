@@ -19,12 +19,12 @@ public class FeedbackRequest {
     @Id
     private String id;
 
-    private String subject; // Тема сообщения
-    private String message; // Текст сообщения
-    private LocalDateTime createdAt; // Дата создания
+    private String subject; 
+    private String message; 
+    private LocalDateTime createdAt; 
 
     @DocumentReference(lazy = true)
-    private User user; // Связь с пользователем
+    private User user; 
 
-    private String userId; // ID пользователя (для запросов)
+    private String userId; 
 }

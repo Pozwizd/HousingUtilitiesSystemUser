@@ -14,12 +14,7 @@ import org.springframework.data.mongodb.core.mapping.DocumentReference;
 import java.time.Instant;
 import java.util.Set;
 
-/**
- * Диалог в чате.
- * Участники хранятся в сущностях User и Chairman (Set<Conversation>
- * conversations).
- * Информация об участниках определяется через ChatMessage.senderId/senderType.
- */
+
 @Data
 @Builder
 @NoArgsConstructor

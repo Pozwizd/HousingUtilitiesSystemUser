@@ -5,6 +5,7 @@ import org.spacelab.housingutilitiessystemuser.entity.chat.Conversation;
 import org.spacelab.housingutilitiessystemuser.entity.location.City;
 import org.spacelab.housingutilitiessystemuser.entity.location.House;
 import org.spacelab.housingutilitiessystemuser.entity.location.Street;
+import org.spacelab.housingutilitiessystemuser.entity.location.Status;
 import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.mapping.Document;
 import org.springframework.data.mongodb.core.mapping.DocumentReference;
@@ -27,7 +28,7 @@ public class User {
     private String phone;
     private String email;
 
-    // Address fields (simplified for now, can be expanded later)
+    
     @DocumentReference(lazy = true)
     private City city;
     @DocumentReference(lazy = true)
@@ -39,14 +40,14 @@ public class User {
     private String apartmentNumber;
     private Double apartmentArea;
     private String accountNumber;
-    private String status; // Using String for now, can be Enum
+    private Status status;
     private String password;
     private String login;
     private String photo;
     private Role role = Role.USER;
     private boolean online;
     private Instant lastActiveAt;
-    private boolean enabled = true; // Default to enabled
+    private boolean enabled = true; 
 
     @DocumentReference(lazy = true)
     private Set<Conversation> conversations = new HashSet<>();

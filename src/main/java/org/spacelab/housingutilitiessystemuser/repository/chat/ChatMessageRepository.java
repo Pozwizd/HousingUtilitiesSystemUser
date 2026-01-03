@@ -11,17 +11,11 @@ import java.util.List;
 @Repository
 public interface ChatMessageRepository extends MongoRepository<ChatMessage, String> {
 
-    /**
-     * Получить сообщения диалога с пагинацией, отсортированные по времени создания
-     * (новые первыми).
-     * conversation хранится как ObjectId, не DBRef.
-     */
+    
     @Query(value = "{'conversation': ObjectId(?0)}", sort = "{'createdAt': -1}")
     List<ChatMessage> findByConversationId(String conversationId, Pageable pageable);
 
-    /**
-     * Получить последнее сообщение диалога.
-     */
+    
     @Query(value = "{'conversation': ObjectId(?0)}", sort = "{'createdAt': -1}")
     List<ChatMessage> findLatestByConversationId(String conversationId);
 }

@@ -320,7 +320,7 @@
                     },
                     error: function (xhr, status, error) {
                         console.error('Error loading bill details:', error);
-                        alert('Ошибка загрузки деталей счета');
+                        showAlert('Ошибка загрузки деталей счета', 'error');
                     }
                 });
             }

@@ -30,22 +30,12 @@ public class JwtService {
     @Value("${jwt.refresh-expiration:604800000}")
     private long refreshExpiration;
 
-    /**
-     * Извлечение имени пользователя из токена
-     *
-     * @param token токен
-     * @return имя пользователя
-     */
+    
     public String extractUserName(String token) {
         return extractClaim(token, Claims::getSubject);
     }
 
-    /**
-     * Генерация токена
-     *
-     * @param userDetails данные пользователя
-     * @return токен
-     */
+    
     public String generateToken(UserDetails userDetails) {
         Map<String, Object> claims = new HashMap<>();
         if (userDetails instanceof CustomOidcUser) {
@@ -54,12 +44,7 @@ public class JwtService {
         return generateToken(claims, userDetails);
     }
 
-    /**
-     * Генерация токена из Authentication
-     *
-     * @param authentication объект аутентификации
-     * @return токен
-     */
+    
     public String generateToken(Authentication authentication) {
         Map<String, Object> claims = new HashMap<>();
         if (authentication.getPrincipal() instanceof CustomOidcUser) {
@@ -68,70 +53,34 @@ public class JwtService {
         return buildToken(claims, authentication.getName(), jwtExpiration);
     }
 
-    /**
-     * Генерация refresh токена
-     *
-     * @param authentication объект аутентификации
-     * @return refresh токен
-     */
+    
     public String generateRefreshToken(Authentication authentication) {
         return buildToken(new HashMap<>(), authentication.getName(), refreshExpiration);
     }
 
-    /**
-     * Генерация refresh токена
-     *
-     * @param userDetails данные пользователя
-     * @return refresh токен
-     */
+    
     public String generateRefreshToken(UserDetails userDetails) {
         return buildToken(new HashMap<>(), userDetails.getUsername(), refreshExpiration);
     }
 
-    /**
-     * Проверка токена на валидность
-     *
-     * @param token       токен
-     * @param userDetails данные пользователя
-     * @return true, если токен валиден
-     */
+    
     public boolean isTokenValid(String token, UserDetails userDetails) {
         final String userName = extractUserName(token);
         return (userName.equals(userDetails.getUsername())) && !isTokenExpired(token);
     }
 
-    /**
-     * Извлечение данных из токена
-     *
-     * @param token           токен
-     * @param claimsResolvers функция извлечения данных
-     * @param <T>             тип данных
-     * @return данные
-     */
+    
     private <T> T extractClaim(String token, Function<Claims, T> claimsResolvers) {
         final Claims claims = extractAllClaims(token);
         return claimsResolvers.apply(claims);
     }
 
-    /**
-     * Генерация токена
-     *
-     * @param extraClaims дополнительные данные
-     * @param userDetails данные пользователя
-     * @return токен
-     */
+    
     private String generateToken(Map<String, Object> extraClaims, UserDetails userDetails) {
         return buildToken(extraClaims, userDetails.getUsername(), jwtExpiration);
     }
 
-    /**
-     * Построение токена
-     *
-     * @param extraClaims дополнительные данные
-     * @param username    имя пользователя
-     * @param expiration  время жизни токена
-     * @return токен
-     */
+    
     private String buildToken(Map<String, Object> extraClaims, String username, long expiration) {
         return Jwts.builder()
                 .claims(extraClaims)
@@ -142,32 +91,17 @@ public class JwtService {
                 .compact();
     }
 
-    /**
-     * Проверка токена на просроченность
-     *
-     * @param token токен
-     * @return true, если токен просрочен
-     */
+    
     private boolean isTokenExpired(String token) {
         return extractExpiration(token).before(new Date());
     }
 
-    /**
-     * Извлечение даты истечения токена
-     *
-     * @param token токен
-     * @return дата истечения
-     */
+    
     private Date extractExpiration(String token) {
         return extractClaim(token, Claims::getExpiration);
     }
 
-    /**
-     * Извлечение всех данных из токена
-     *
-     * @param token токен
-     * @return данные
-     */
+    
     private Claims extractAllClaims(String token) {
         return Jwts.parser()
                 .verifyWith(Keys.hmacShaKeyFor(Decoders.BASE64.decode(jwtSigningKey)))
@@ -176,11 +110,7 @@ public class JwtService {
                 .getPayload();
     }
 
-    /**
-     * Получение ключа для подписи токена
-     *
-     * @return ключ
-     */
+    
     private SecretKey getSigningKey() {
         byte[] keyBytes = Decoders.BASE64.decode(jwtSigningKey);
         return Keys.hmacShaKeyFor(keyBytes);

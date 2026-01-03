@@ -12,10 +12,7 @@ import org.springframework.data.mongodb.core.mapping.DocumentReference;
 
 import java.time.Instant;
 
-/**
- * Сообщение в чате.
- * Используется та же схема что и в Chairman модуле для совместимости.
- */
+
 @Data
 @Builder
 @NoArgsConstructor
@@ -31,14 +28,10 @@ public class ChatMessage {
 
     private String content;
 
-    /**
-     * ID отправителя сообщения (Chairman ID или User ID)
-     */
+    
     private String senderId;
 
-    /**
-     * Тип отправителя: "CHAIRMAN" или "USER"
-     */
+    
     private String senderType;
 
     private MessageDeliveryStatus deliveryStatuses;

@@ -31,3 +31,18 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Environment ###
+.env
+.env.dev
+.env.local
+.env.prod
+.env.docker
+.env.dev.local
+.env.prod.local
+!.env.example
+!.env.*.example
+
+### Application uploads ###
+uploads/
+temp-uploads/

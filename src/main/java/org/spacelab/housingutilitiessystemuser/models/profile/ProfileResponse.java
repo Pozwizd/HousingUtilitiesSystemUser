@@ -19,12 +19,12 @@ public class ProfileResponse {
     private String email;
     private String accountNumber;
 
-    // Address info
+    
     private String cityName;
     private String streetName;
     private String houseNumber;
     private String apartmentNumber;
     private Double apartmentArea;
 
-    private String photo; // Path to photo file
+    private String photo; 
 }

@@ -50,7 +50,7 @@ public class ProfileRestController {
             return ResponseEntity.notFound().build();
         }
 
-        // Обновляем пароль, если указан
+        
         if (password != null && !password.isEmpty()) {
             if (!password.equals(confirmPassword)) {
                 return ResponseEntity.badRequest().build();
@@ -58,7 +58,7 @@ public class ProfileRestController {
             user.setPassword(passwordEncoder.encode(password));
         }
 
-        // Обновляем фото, если загружено
+        
         if (fileService.isValidFile(photoFile)) {
             try {
                 String photoPath = fileService.uploadFile(photoFile);

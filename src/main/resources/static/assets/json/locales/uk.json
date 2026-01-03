@@ -24,7 +24,9 @@
     "houses": "Будинки",
     "chairmen": "Голови",
     "profile": "Профіль",
-    "dashboard": "Панель керування"
+    "dashboard": "Панель керування",
+    "bills": "Рахунки",
+    "requests": "Заявки"
   },
   "common": {
     "add": "Додати",
@@ -420,5 +422,33 @@
   "errors": {
     "asyncOperationFailed": "Помилка асинхронної операції",
     "internalServerError": "Внутрішня помилка сервера"
+  },
+  "contactsPage": {
+    "title": "Редагування сторінки \"Контакти\"",
+    "addSection": "Додати секцію",
+    "save": "Зберегти",
+    "sectionTitle": "Заголовок",
+    "sectionTitlePlaceholder": "Назва секції",
+    "content": "Зміст",
+    "bold": "Напівжирний",
+    "italic": "Курсив",
+    "underline": "Підкреслений",
+    "addContact": "Додати контакт",
+    "fullName": "ПІБ",
+    "position": "Посада",
+    "description": "Опис",
+    "uploadPhoto": "Завантажити фото",
+    "deleteSection": "Видалення секції",
+    "deleteSectionConfirm": "Видалити секцію з усіма контактами?",
+    "sectionDeleted": "Секція видалена",
+    "deleteSectionError": "Помилка видалення секції",
+    "savedSuccess": "Збережено успішно!",
+    "saveSectionError": "Помилка збереження секції",
+    "contactTypes": {
+      "chairman": "Голова",
+      "employee": "Співробітник"
+    },
+    "managementAndAdministration": "Керівництво та адміністрація",
+    "image": "Фото"
   }
 }
